@@ -1124,8 +1124,7 @@ function svgCard(c){
 }
 function bkURI(v){
   const P=[['#7a1f2b','#d4af5a'],['#1f4e9c','#e8d28a'],['#1d3226','#d4af5a']],[a,g]=P[v||0]||P[0];
-  const s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 136"><defs><pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M5,0L10,5L5,10L0,5Z" fill="none" stroke="${g}" stroke-width=".7"/></pattern></defs><rect x="1.5" y="1.5" width="97" height="133" rx="9" fill="${a}" stroke="#fbf3dc" stroke-width="3"/><rect x="7" y="7" width="86" height="122" rx="4" fill="url(#p)" stroke="${g}" stroke-width="1.5"/><circle cx="50" cy="68" r="22" fill="${a}" stroke="${g}" stroke-width="2"/><circle cx="50" cy="68" r="15" fill="none" stroke="${g}" stroke-width="1"/><path d="M50,52L54,64L66,68L54,72L50,84L46,72L34,68L46,
-  64Z" fill="${g}"/></svg>`;
+  const s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 136"><defs><pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M5,0L10,5L5,10L0,5Z" fill="none" stroke="${g}" stroke-width=".7"/></pattern></defs><rect x="1.5" y="1.5" width="97" height="133" rx="9" fill="${a}" stroke="#fbf3dc" stroke-width="3"/><rect x="7" y="7" width="86" height="122" rx="4" fill="url(#p)" stroke="${g}" stroke-width="1.5"/><circle cx="50" cy="68" r="22" fill="${a}" stroke="${g}" stroke-width="2"/><circle cx="50" cy="68" r="15" fill="none" stroke="${g}" stroke-width="1"/><path d="M50,52L54,64L66,68L54,72L50,84L46,72L34,68L46,64Z" fill="${g}"/></svg>`;
   return "url('data:image/svg+xml,"+encodeURIComponent(s)+"')";
 }
 
