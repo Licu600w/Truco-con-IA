@@ -1125,3 +1125,56 @@ function svgCard(c){
 function bkURI(v){
   const P=[['#7a1f2b','#d4af5a'],['#1f4e9c','#e8d28a'],['#1d3226','#d4af5a']],[a,g]=P[v||0]||P[0];
   const s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 136"><defs><pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M5,0L10,5L5,10L0,5Z" fill="none" stroke="${g}" stroke-width=".7"/></pattern></defs><rect x="1.5" y="1.5" width="97" height="133" rx="9" fill="${a}" stroke="#fbf3dc" stroke-width="3"/><rect x="7" y="7" width="86" height="122" rx="4" fill="url(#p)" stroke="${g}" stroke-width="1.5"/><circle cx="50" cy="68" r="22" fill="${a}" stroke="${g}" stroke-width="2"/><circle cx="50" cy="68" r="15" fill="none" stroke="${g}" stroke-width="1"/><path d="M50,52L54,64L66,68L54,72L50,84L46,72L34,68L46,
+  64Z" fill="${g}"/></svg>`;
+  return "url('data:image/svg+xml,"+encodeURIComponent(s)+"')";
+}
+
+/* ============================================================
+   SITUACIÓN DE CHARLA Y ARRANQUE
+   ============================================================ */
+function sit(){
+  const d=S.p-S.a,m=Math.max(S.p,S.a);
+  if(m>=TG-3&&m==S.a)return pickNoRep(['Ojo que estoy a '+(TG-S.a)+' de ganar... dale que se pone linda.','Se viene el final, che. Ya me huele la victoria.']);
+  if(m>=TG-3&&m==S.p)return pickNoRep(['Uy, estás a '+(TG-S.p)+' de ganar. Ahora sí se pone peliaguda.','Última rueda... si me ganás esta, me mandás a casa.']);
+  if(HN>1&&d>=TG*.3)return pickNoRep(['Me estás partiendo el lomo, pero dale que la remonto.','Estuve en peores y la di vuelta, no cantés victoria.','Tranquilo, que lo bueno viene al final.']);
+  if(d<=-TG*.3)return pickNoRep(['Voy ganando, pero no te duermas que el truco da vueltas.','Ya te saqué ventaja, pibe. ¿Te rendís o seguimos?']);
+  return null;
+}
+
+try{Object.assign(CFG,JSON.parse(localStorage.getItem('tcfg')||'{}'))}catch(e){}
+if(CFG.v!=2){CFG.k=2;CFG.v=2}
+try{if(!localStorage.getItem('tcfg')&&matchMedia('(prefers-reduced-motion: reduce)').matches)CFG.an=0}catch(e){}
+try{DK=JSON.parse(localStorage.getItem('tdk')||'{}')}catch(e){DK={}}
+
+if(window.claude&&claude.use){
+  claude.use('sample').then(s=>{SMP=s}).catch(()=>{});
+  claude.use('dictation').then(d=>{if(d){DIC=d;d.onFinal(({text})=>hear(text));d.onState(({state})=>{LIS=state=='listening';rm()})}}).catch(()=>{});
+}
+
+render();
+
+window.testEnvido=function(){
+  const casos=[
+    {mano:[{n:3,s:'oro'},{n:7,s:'copa'},{n:5,s:'espada'}],esp:7,titulo:'3 y 7 distintos = 7'},
+    {mano:[{n:3,s:'oro'},{n:7,s:'oro'},{n:5,s:'espada'}],esp:30,titulo:'3 y 7 mismo palo = 30'},
+    {mano:[{n:10,s:'oro'},{n:11,s:'copa'},{n:12,s:'espada'}],esp:0,titulo:'tres figuras = 0'},
+    {mano:[{n:1,s:'oro'},{n:2,s:'oro'},{n:3,s:'oro'}],esp:26,titulo:'1+2+3 mismo palo = 26'},
+    {mano:[{n:7,s:'espada'},{n:6,s:'espada'},{n:5,s:'oro'}],esp:33,titulo:'7+6 mismo palo = 33'},
+  ];
+  let ok=0;
+  for(const c of casos){
+    const v=ev(c.mano);
+    const pass=v===c.esp;
+    if(pass)ok++;
+    console.log((pass?'✓':'✗')+' '+c.titulo+' → '+v+(pass?'':' (esperaba '+c.esp+')'));
+  }
+  const manoMala=[{n:3,s:'oro'},{n:7,s:'copa'},{n:5,s:'espada'}];
+  const ctx={falta:15,yaAcumulado:1,cadena:['F'],puedeSubir:false};
+  console.log('---');
+  for(let i=0;i<4;i++){DL=i;const r=iaRespondeEnvido(manoMala,'F',ctx);console.log('Falta envido con 7 tantos, dificultad '+DN[i]+': '+r)}
+  DL=1;
+  console.log('---');
+  console.log(ok+'/'+casos.length+' casos de envido OK');
+};
+</script>
+</body></html>
