@@ -1750,7 +1750,7 @@ function anRow(n,g0,g1){let s='<div style="display:flex;gap:4px;justify-content:
 function anMk(n){const g=Math.ceil(AN.t/5);if(AN.t>=20&&AN.t%10==0){const h=g/2;return `<div class="lb">Malas</div>${anRow(n,0,h)}<div class="lb">Buenas</div>${anRow(n,h,g)}`}return anRow(n,0,g)}
 function anotUI(){
   const np3=AN.np==3;
-  const col=i=>{const n=AN.s[i];return `<div class="an-c${anAct(i)}"><input value="${esc(AN.n[i])}" maxlength="16" onchange="anName(${i},this.value)" aria-label="Nombre del equipo"><div class="an-n">${n}<small>/${AN.t}</small></div>${anMk(n)}${AN.md==1?`<div class="an-cant">${anPn(i)}</div></div>`:`<div class="an-b an-cant"><button class="p uno" onclick="anAdd(${i},1,'Punto suelto')">+1</button><button onclick="anAdd(${i},2,'Envido / Truco')"><span>Envido / Truco</span><small>+2</small></button><button onclick="anAdd(${i},3,'Real envido / Retruco')"><span>Real envido / Retruco</span><small>+3</small></button><button onclick="anAdd(${i},4,'Vale cuatro')"><span>Vale cuatro</span><small>+4</small></button><button onclick="anAdd(${i},-1,'Se restó un punto')">−1</button></div></div>`}`};
+  const col=i=>{const n=AN.s[i];return `<div class="an-c${anAct(i)}"><input value="${esc(AN.n[i])}" maxlength="16" onchange="anName(${i},this.value)" aria-label="Nombre del equipo"><div class="an-n">${n}<small>/${AN.t}</small></div>${anMk(n)}${1?`<div class="an-cant">${anPn(i)}</div></div>`:`<div class="an-b an-cant"><button class="p uno" onclick="anAdd(${i},1,'Punto suelto')">+1</button><button onclick="anAdd(${i},2,'Envido / Truco')"><span>Envido / Truco</span><small>+2</small></button><button onclick="anAdd(${i},3,'Real envido / Retruco')"><span>Real envido / Retruco</span><small>+3</small></button><button onclick="anAdd(${i},4,'Vale cuatro')"><span>Vale cuatro</span><small>+4</small></button><button onclick="anAdd(${i},-1,'Se restó un punto')">−1</button></div></div>`}`};
   const w=AN.w,ov=w>=0?`<div class="ov" style="animation:none;flex-direction:column;gap:12px"><div style="font-size:42px">🏆</div><div>¡Ganó ${esc(AN.n[w])}!</div><div style="font-size:18px;font-weight:400">${AN.s.slice(0,np3?3:2).join(' · ')}</div><div class="row"><button class="p" onclick="anReset()">Nueva partida</button><button onclick="anUndo()">Corregir</button></div></div>`:'';
   const hs=AN.h.slice(-6).reverse().map(([i,d,l])=>`<div>${esc(AN.n[i])} ${d>0?'+':''}${d}${l?' · '+esc(l):''}</div>`).join('');
   return `${ov}<div class="top"><button onclick="ST='home';render()">← Inicio</button><b>📝 Anotador</b><span></span></div><div class="an-modo"><button class="${AN.md==1?'p':''}" onclick="anModo(1)">Como en la partida</button><button class="${AN.md!=1?'p':''}" onclick="anModo(0)">Botones rápidos</button></div><div class="an-t${np3?' an3':''}" style="grid-template-columns:repeat(${np3?3:2},1fr)">${col(0)}${col(1)}${np3?col(2):''}</div><div class="row"><button onclick="anUndo()" ${AN.h.length?'':'disabled'}>↩ Deshacer</button><button class="${ANCF?'n':''}" onclick="anAsk()">${ANCF?'¿Seguro? Tocá otra vez':'🗑 Reiniciar'}</button></div>${anHist()}<div class="did" style="margin:6px 0"><div class="lb">Jugadores</div><div class="tg"><button class="${!np3?'p':''}" onclick="anNp(2)">2 · parejas</button><button class="${np3?'p':''}" onclick="anNp(3)">3 · gallo</button></div><div class="lb">Marcador</div><div class="tg"><button class="${AN.st!=1?'p':''}" onclick="anSt(0)">🔥 Fósforos</button><button class="${AN.st==1?'p':''}" onclick="anSt(1)">🫘 Porotos</button></div><div class="lb">Se juega a</div><div class="tg"><button class="${AN.t==15?'p':''}" onclick="anT(15)">15</button><button class="${AN.t==30?'p':''}" onclick="anT(30)">30</button><button onclick="anT(AN.t-5)" aria-label="Menos puntos">−5</button><button class="${AN.t!=15&&AN.t!=30?'p':''}" style="flex:0 0 52px;cursor:default">${AN.t}</button><button onclick="anT(AN.t+5)" aria-label="Más puntos">+5</button></div></div>`;
@@ -3346,7 +3346,7 @@ body:has(.cf){background:#1a0f08!important}
     const card=(f,l,pv,on)=>`<button class="${on?'p':''}" onclick="${f};render()">${pv}${l}</button>`;
     return `<div class="cf">
       <div class="cf-top"><button class="cf-ib" aria-label="Volver" onclick="ST=BACKG&&G?'game':'home';BACKG=0;render()">‹</button><h1>Configuración</h1><button class="cf-ib" aria-label="Info" onclick="cfInfo()">i</button></div>
-      ${INFO?'<div class="cf-info">Truquito v38 · truco argentino con mazo español de 40 cartas. Los cambios se guardan solos en este dispositivo.</div>':''}
+      ${INFO?'<div class="cf-info">Truquito v40 · truco argentino con mazo español de 40 cartas. Los cambios se guardan solos en este dispositivo.</div>':''}
       ${tqImp()}
       <div style="height:16px"></div>
       <div class="cf-two">${sec('Puntos (próx. partida)',seg(b('CFG.t=15','A 15',CFG.t==15)+b('CFG.t=30','A 30',CFG.t!=15)))}${sec('Flor',seg(b('CFG.f=0','Sin flor',!CFG.f)+b('CFG.f=1','Con flor',CFG.f)))}</div>
@@ -3997,6 +3997,7 @@ function lim(el){(el._t||[]).forEach(clearTimeout);el._t=[];(el._an||[]).forEach
 function esp(el,f,ms){el._t.push(setTimeout(f,ms))}
 function mv(el,n,K,o){var a=n.animate(K,o);el._an.push(a);return a}
 function fase(el,n){el.setAttribute('data-f',n)}
+function guarda(el){lim(el);el.classList.remove('dn-on');fase(el,0);el._va=false;el.style.pointerEvents='';D.querySelectorAll('.dn-pium').forEach(function(t){t.remove()})}
 function entra(el){
   lim(el);el.style.pointerEvents='';el._va=false;
   if(quieto()){fase(el,2);esp(el,function(){closeK(el===aEl?'adv':'par')},3400);return}
@@ -4015,7 +4016,7 @@ function entra(el){
 }
 function pium(el){
   if(el._va)return;el._va=true;lim(el);el.style.pointerEvents='none';
-  var fin=function(){lim(el);el.classList.remove('dn-on');el._va=false;el.style.pointerEvents=''};
+  var fin=function(){guarda(el)};
   if(quieto()){fin();return}
   var d=el.getAttribute('data-s')==='R'?1:-1,r=el.getBoundingClientRect();
   fase(el,3);
@@ -4034,7 +4035,7 @@ function pium(el){
 function setK(el,k,on,side){
   var was=shownK[k];
   if(on&&(!was||el.getAttribute('data-s')!==side)){place(el,side);el.classList.add('dn-on');entra(el)}
-  else if(!on&&was){lim(el);el.classList.remove('dn-on')}
+  else if(!on&&was)guarda(el);
   shownK[k]=!!on;
 }
 
@@ -5114,8 +5115,25 @@ html body button.dn.dn-k:not(.dn-on){visibility:hidden;pointer-events:none}
 .dn .gt{position:absolute;bottom:calc(405*var(--gk));width:max-content;max-width:136px;padding:8px 11px;border:3px solid #1d0f05;border-radius:16px;background:#fffaf0;color:#24130a;font:800 14px/1.15 "Comic Sans MS","Chalkboard SE",system-ui;text-align:center;visibility:hidden;box-shadow:2px 3px 0 rgba(0,0,0,.45)}
 .dn[data-s="R"] .gt{right:calc(225*var(--gk));transform-origin:100% 100%;border-bottom-right-radius:3px}
 .dn[data-s="L"] .gt{left:calc(225*var(--gk));transform-origin:0 100%;border-bottom-left-radius:3px}
-.dn[data-f="2"] .gt{visibility:visible}
+.dn .gt{display:none}
+.dn.dn-on[data-f="2"] .gt{display:block;visibility:inherit}
 .dn-pium{z-index:10}
+
+/* v39 */
+html body .an-ct .op{flex-wrap:nowrap}
+html body .an-ct .op span{flex:1;min-width:0}
+html body .an-ct .op b{display:flex;flex-direction:column;align-items:flex-end;line-height:1.05}
+html body .an-ct .op b small{font:600 10.5px/1.1 system-ui;opacity:.85}
+html body .an-ct .sube{min-height:40px;font-size:13.5px;justify-content:space-between;background:#39692b;border-color:#8ec46a;color:#fff}
+html body .an-ct .rq{justify-content:space-between;min-height:44px;font-size:14px}
+html body .an-ct .rq.tr{background:linear-gradient(180deg,#e88b2b,#a9540f);border-color:#3a1806;color:#fff}
+html body .an-ct .rq b{font-size:15px}
+
+/* v40: pantallas bajas (navegador de Instagram, celulares chicos) */
+@media (max-height:640px) and (orientation:portrait){
+  html body .tq-home .dif-s{display:none!important}
+}
+html body .cutov>.cx{position:absolute;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);margin:0;z-index:5;min-height:36px}
 </style>
 <script id="v36-voz">
 /* reconocedor propio: MFCC + alineación temporal (DTW). Compara lo que decís con tus propias grabaciones; no usa internet. */
@@ -5644,7 +5662,7 @@ function pon(i,k,o,no){                             /* elige una opción: reempl
   if(M&&M.i==i){AN.s[i]-=M.d;AN.h.pop();AN.w=-1}
   var a=AN.s[i],n=Math.min(AN.t,a+v),d=n-a;
   M={i:i,k:k,op:o,no:!!no,d:d};AN.s[i]=n;
-  AN.h.push([i,d,ET[o]+(no?' no querido':' querido'),AN.s.slice(0,np())]);if(AN.h.length>80)AN.h.shift();
+  AN.h.push([i,d,ET[o]+(no?' no querido':' querido'),AN.s.slice(0,np()),o,no?1:0]);if(AN.h.length>80)AN.h.shift();
   if(n>=AN.t){AN.w=i;M=null}
   window.anToque(i,ant);
   try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}anSave();render();
@@ -5652,12 +5670,31 @@ function pon(i,k,o,no){                             /* elige una opción: reempl
 window.anAbre=function(i,k){M=null;pon(i,k,k=='e'?'E':'t2')};
 window.anOp=function(i,o,no){if(M&&M.i==i)pon(i,M.k,o,no)};
 window.anCierra=function(){M=null;render()};
+/* último canto anotado, si fue de esta columna y todavía se puede subir: así truco + retruco son 3 y no 5 */
+function ult(i){var x=AN.h[AN.h.length-1];return x&&x[0]==i&&x[4]&&!x[5]?{op:x[4],d:x[1]}:null}
+var SIG={t2:'t3',t3:'t4'};
+window.anSube=function(i,o){var u=ult(i);if(!u)return;M={i:i,k:o=='F'||!/^t/.test(o)?'e':'t',op:u.op,no:false,d:u.d};pon(i,M.k,o);M=null;anSave();render()};
+/* botones rápidos: cada uno dice lo que va a sumar */
+window.anR=function(i,o){
+  var u=ult(i);
+  if(u&&(/^t[34]$/.test(o)&&/^t/.test(u.op)&&u.op<o||o=='F'&&!/^t/.test(u.op)&&u.op!='F'))return anSube(i,o);
+  M=null;pon(i,/^t/.test(o)?'t':'e',o);M=null;anSave();render();
+};
+function masR(i,o){var u=ult(i);M=null;
+  if(u&&/^t[34]$/.test(o)&&/^t/.test(u.op)&&u.op<o)return vale(o)-vale(u.op);
+  if(o=='F'&&u&&!/^t/.test(u.op)&&u.op!='F'){M={i:i,d:u.d};var f=faltaV()-u.d;M=null;return f}
+  return vale(o)}
 window.anPn=function(i){
   var b=function(f,h,c){return '<button class="'+(c||'')+'" onclick="'+f+'">'+h+'</button>'};
-  if(!M||M.i!=i)return '<div class="an-ct">'+b("anAbre("+i+",'t')",'<span>Truco</span><span>▾</span>','ab')+b("anAbre("+i+",'e')",'<span>Envido</span><span>▾</span>','ab')+'<div class="par">'+b('anAdd('+i+",1,'Punto suelto')",'+1','p')+b('anAdd('+i+",-1,'Se restó un punto')",'−1')+'</div></div>';
+  var fin='<div class="par">'+b('anAdd('+i+",1,'Punto suelto')",'+1','p')+b('anAdd('+i+",-1,'Se restó un punto')",'−1')+'</div></div>';
+  if(AN.md!=1){var R=function(o,c){return b("anR("+i+",'"+o+"')",'<span>'+ET[o]+'</span><b>+'+masR(i,o)+'</b>','rq '+(c||''))};
+    return '<div class="an-ct">'+R('E')+R('R')+R('F')+R('t2','tr')+R('t3','tr')+R('t4','tr')+fin}
+  if(!M||M.i!=i){var u=ult(i),n=u&&SIG[u.op];
+    return '<div class="an-ct">'+(n?b("anSube("+i+",'"+n+"')",'<span>Subir a '+ET[n].toLowerCase()+'</span><span>+1</span>','sube'):'')+b("anAbre("+i+",'t')",'<span>Truco</span><span>▾</span>','ab')+b("anAbre("+i+",'e')",'<span>Envido</span><span>▾</span>','ab')+fin}
   var L=M.k=='t'?['t2','t3','t4']:['E','EE','R','ER','F'],o='<div class="an-ct"><div class="tit"><span>'+(M.k=='t'?'Truco':'Envido')+' ▴</span><span>+'+M.d+'</span></div>';
-  L.forEach(function(x){o+=b("anOp("+i+",'"+x+"')",'<span>'+ET[x]+'</span><b>'+vale(x)+'</b>','op'+(M.op==x&&!M.no?' on':''))});
-  o+=b("anOp("+i+",'"+M.op+"',1)",'<span>No quiso</span><b>'+noVale(M.op)+'</b>','op nq'+(M.no?' on':''));
+  var pq=function(v,on){var d=v-M.d;return on?'<b>'+v+'</b>':'<b>'+(d>0?'+'+d:d<0?'−'+(-d):'+0')+'<small>vale '+v+'</small></b>'};
+  L.forEach(function(x){var on=M.op==x&&!M.no;o+=b("anOp("+i+",'"+x+"')",'<span>'+ET[x]+'</span>'+pq(vale(x),on),'op'+(on?' on':''))});
+  o+=b("anOp("+i+",'"+M.op+"',1)",'<span>No quiso</span>'+pq(noVale(M.op),M.no),'op nq'+(M.no?' on':''));
   return o+b('anCierra()','← Volver','vol')+'</div>';
 };
 window.anAct=function(i){return M&&M.i==i?' act':''};
