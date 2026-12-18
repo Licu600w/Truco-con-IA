@@ -6938,4 +6938,126 @@ try{agrega()}catch(e){}
 /* ===== v46: el Sobrinito en los retratos chicos se ve con la cabeza entera (antes era un primer plano de ojos y nariz) ===== */
 .rgp[style*="--sob-h40"]{background-image:var(--sob-ta),var(--fo0)!important;background-size:112% auto,cover!important;background-position:50% 3%,50% 40%!important}
 </style>
+<style id="v47-mentira-sin-quiero">
+/* ===== v47: subir sin tener el quiero (mentira de las dos partes) y botón ¡Mentira! en el medio de la mesa ===== */
+.tq-mt-mesa{position:absolute;left:50%;top:64%;transform:translate(-50%,-50%);z-index:6;padding:12px 22px;border-radius:999px;border:2px solid #ffcf7a;background:radial-gradient(circle at 50% 30%,#c23a22,#6e140c 75%);color:#fff3dc;font:900 19px/1 Georgia,serif;letter-spacing:.5px;box-shadow:0 0 0 4px rgba(0,0,0,.35),0 8px 22px rgba(0,0,0,.55);text-shadow:0 2px 0 #3a0905;animation:tqMtLate 1.1s ease-in-out infinite;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tq-mt-mesa:active{transform:translate(-50%,-50%) scale(.94)}
+@keyframes tqMtLate{0%,100%{box-shadow:0 0 0 4px rgba(0,0,0,.35),0 8px 22px rgba(0,0,0,.55),0 0 0 0 rgba(255,120,80,.55)}50%{box-shadow:0 0 0 4px rgba(0,0,0,.35),0 8px 22px rgba(0,0,0,.55),0 0 0 12px rgba(255,120,80,0)}}
+</style>
+<script id="v47-mentira-sin-quiero-js">
+(function(){
+'use strict';
+var W=window;
+function on(){try{return CFG.mt!==0}catch(e){return true}}
+function lvl(a){try{return a[Math.max(0,Math.min(3,DL|0))]}catch(e){return a[1]}}
+function dice(t,k){try{DLG.say(t,0,k||('mq_'+Date.now()),true)}catch(e){}}
+function vsIA(){try{return !HS}catch(e){return true}}
+/* ¿el que canta tiene el quiero? Si el último que cantó y le quisieron fue él, el quiero lo tiene el otro */
+function sinQuiero(w){return G&&!G.over&&!G.pend&&G.lc===w&&G.pts>=2&&G.pts<4&&!(G.tb.p&&G.tb.a)&&!G.slip&&!G._dc}
+
+/* ---------- se descubre la mentira: punto para el que la agarró, el canto se cae y se sigue jugando ---------- */
+function cazada(by){
+  var p=G&&G.pend;if(!p||!p.lq)return;
+  var caller=p.by,canto=p.lq.canto;
+  G.pend=null;S[by]+=1;
+  ban('¡MENTIRA!<br><small>'+(by==='p'?'El quiero lo tenías vos':'El quiero lo tenía la máquina')+'</small>','pen',by);
+  lg('🤥 '+(caller==='p'?'Cantaste ':'La IA cantó ')+canto.toLowerCase()+' sin tener el quiero y '+(by==='p'?'la agarraste':'te agarró')+': +1 para '+who(by)+'. La mano sigue valiendo '+G.pts+'.');
+  if(by==='p'){
+    dice(pick(['Uh… ¿el quiero era tuyo? Bueno, me agarraste.','Jaja, era para ver si estabas atento.','Está bien, está bien: el quiero lo tenías vos.']),'mq_c_'+HN);
+    try{dispatchEvent(new CustomEvent('tq-logro',{detail:'cazador'}))}catch(e){}
+  }else{
+    dice(pick(['¡Epa! Si yo te quise, el que sube soy yo. ¿Me viste cara de nuevo?','¿'+canto+' vos? El quiero es mío, pibe. Punto para mí.','Nono, ¡mentiroso! El quiero lo tengo yo.']),'mq_a_'+HN);
+  }
+  if(S.p>=TG||S.a>=TG){G.over=true;G.sv=null;try{stopIdleTimer()}catch(e){}render();return}
+  render();
+  if(G.turn==='a')later(function(){aiTurn()},1500);else try{startIdleTimer()}catch(e){}
+}
+
+/* ---------- el jugador sube sin tener el quiero ---------- */
+W.tqSinQuiero=function(){
+  if(!on()||!vsIA()||G.turn!=='p'||G._mqp||!sinQuiero('p'))return;
+  G._mqp=1;
+  callT('p');
+  if(G&&G.pend&&G.pend.k==='t'&&G.pend.by==='p')G.pend.lq={canto:TN[G.pend.v]};
+};
+/* la máquina se aviva o se la come, según lo pispada que sea */
+var _aR=W.aiRespT;
+W.aiRespT=function(){
+  var p=G&&G.pend,a=arguments,s=this;
+  if(p&&p.lq&&p.by==='p'&&p.k==='t'&&!p.acc&&vsIA()){
+    p.acc=1;                                           /* que no la vuelva a revisar el ¡Mentira! viejo */
+    if(R(lvl([.15,.35,.55,.8]))){
+      THK=1;render();
+      later(function(){THK=0;if(G&&G.pend===p)cazada('a')},800+Math.random()*900);
+      return;
+    }
+  }
+  return _aR.apply(s,a);
+};
+
+/* ---------- la máquina sube sin tener el quiero (vos la tenés que agarrar) ---------- */
+var _aT=W.aiTurn;
+W.aiTurn=function(){
+  try{
+    if(on()&&vsIA()&&G&&G.turn==='a'&&!THK&&!G._mqa&&sinQuiero('a')){
+      G._mqa=1;                                        /* una sola chance por mano */
+      if(R(lvl([.12,.18,.24,.3]))){
+        callT('a');
+        if(G&&G.pend&&G.pend.k==='t'&&G.pend.by==='a')G.pend.lq={canto:TN[G.pend.v]};
+        render();return;
+      }
+    }
+  }catch(e){try{console.warn('mentira sin quiero',e)}catch(_){}}
+  return _aT.apply(this,arguments);
+};
+var _tqM=W.tqMentira;
+W.tqMentira=function(){
+  var p=G&&G.pend;
+  if(p&&p.lq&&p.by==='a'&&!p.acc){p.acc=1;cazada('p');return}
+  return _tqM.apply(this,arguments);
+};
+/* si nadie la agarra, queda como un canto bueno */
+var _rT=W.resT;
+W.resT=function(w,r){
+  var p=G&&G.pend;
+  if(p&&p.lq&&p.k==='t'&&w!==p.by){
+    var c=p.lq.canto.toLowerCase();
+    if(p.by==='p'){lg('🤥 Cantaste '+c+' sin tener el quiero y la máquina no se avivó.');try{dispatchEvent(new CustomEvent('tq-logro',{detail:'chamuyero'}))}catch(e){}}
+    else lg('🤥 La IA cantó '+c+' sin tener el quiero y se la dejaste pasar.');
+    delete p.lq;
+  }
+  return _rT.apply(this,arguments);
+};
+
+/* ---------- botones ---------- */
+var _acts=W.acts;
+W.acts=function(){
+  var o=_acts.apply(this,arguments);
+  try{
+    if(!G||!on())return o;
+    /* el ¡Mentira! se va de la barra a la mesa */
+    if(document.getElementById('tbl'))o=o.replace(/<button class="tq-mt w2"[^>]*>[\s\S]*?<\/button>/,'');
+    if(vsIA()&&G.turn==='p'&&!G._mqp&&sinQuiero('p')){
+      var b='<button class="tq-tr" onclick="tqSinQuiero()">'+TN[G.pts+1]+'</button>';
+      o=o.indexOf('<button class="n" onclick="mazo()">')>=0?o.replace('<button class="n" onclick="mazo()">',b+'<button class="n" onclick="mazo()">'):o+b;
+    }
+  }catch(e){try{console.warn('mentira sin quiero',e)}catch(_){}}
+  return o;
+};
+var _r=W.render;
+W.render=function(){
+  var r=_r.apply(this,arguments);
+  try{
+    var q=G&&G.pend,t=document.getElementById('tbl');
+    if(t&&on()&&ST==='game'&&q&&q.by==='a'&&(q.k==='t'||q.k==='e')&&!q.acc&&!G.over&&!G._dc&&!G.slip){
+      var b=document.createElement('button');
+      b.className='tq-mt-mesa';b.type='button';b.textContent='🤥 ¡Mentira!';
+      b.onclick=function(e){e.stopPropagation();tqMentira()};
+      t.appendChild(b);
+    }
+  }catch(e){}
+  return r;
+};
+})();
+</script>
 </body></html>
