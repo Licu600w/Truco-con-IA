@@ -299,24 +299,47 @@ const vozOn=()=>!!(window.TQV&&TQV.now)||CFG.m=='voz'&&typeof speechSynthesis!='
    ============================================================ */
 const DLG={
   cur:null,pend:null,evs:new Set(),last:0,lastT:'',tm:null,
-  busy(){return !!this.cur&&Date.now()<this.cur.until},
-  newEvent(){this.pend=null},
-  reset(){this.stop();this.pend=null;this.evs.clear();this.last=0;this.lastT=''},
+  /* v50: cola con pausas. Ninguna frase pisa a un canto; entre frase y frase hay un respiro. */
+  q:[],nx:null,free:0,
+  busy(){return !!this.cur&&Date.now()<this.cur.until||!!this.nx},
+  q0(){const n=Date.now();return this.q.some(x=>x.p<1&&n-x.at<7000)},
+  newEvent(){this.pend=null;this.q=this.q.filter(x=>x.p<1)},
+  reset(){clearTimeout(this.nx);this.nx=null;this.q=[];this.free=0;this.stop();this.pend=null;this.evs.clear();this.last=0;this.lastT=''},
   stop(){clearTimeout(this.tm);this.cur=null;try{if(typeof speechSynthesis!='undefined')speechSynthesis.cancel()}catch(e){}},
+  enq(t,p,ev,front){
+    if(ev){if(this.evs.size>300)this.evs.clear();this.evs.add(ev)}
+    if(this.q.some(x=>x.t===t))return true;
+    const it={t,p,ev,at:Date.now()};
+    if(front)this.q.unshift(it);
+    else{let i=this.q.findIndex(x=>x.p>p);if(i<0)i=this.q.length;this.q.splice(i,0,it)}
+    while(this.q.length>3){let j=-1;this.q.forEach((x,i)=>{if(x.p>=1&&(j<0||x.p>=this.q[j].p))j=i});if(j<0)j=this.q.length-1;this.q.splice(j,1)}
+    return true;
+  },
+  wait(ms){clearTimeout(this.nx);this.nx=setTimeout(()=>{this.nx=null;this.next()},Math.max(0,ms))},
+  next(){
+    if(this.cur&&Date.now()<this.cur.until)return;
+    const n0=Date.now();
+    while(this.q.length){
+      const n=this.q.shift();
+      if(n0-n.at<(n.p<1?7000:4500)){this.play(n.t,n.p,n.ev);return}
+    }
+    if(ST=='game')render();
+  },
   say(t,p,ev,force){
     if(!t)return false;
     if(ev&&this.evs.has(ev))return false;
     const now=Date.now();
     if(p>=2&&!force&&now-this.last<7000)return false;
     if(t===this.lastT&&now-this.last<4000)return false;
-    if(this.busy()){
-      const c=this.cur;
-      if(force||(p<c.p&&c.p>=2)||(!vozOn()&&p<=c.p))this.stop();
-      else if(p<=1){
-        if(ev)this.evs.add(ev);
-        if(!this.pend||p<=this.pend.p)this.pend={t,p,ev,at:now};
-        return false;
-      }else return false;
+    const c=this.cur&&now<this.cur.until?this.cur:null;
+    if(c||this.nx||now<this.free){
+      if(p>=2&&!force)return false;                       // el ambiente nunca espera ni corta
+      if(c&&c.p>=1&&(force||p<c.p)){                      // un comentario le cede el paso a lo importante, con una pausita
+        this.stop();this.enq(t,p,ev,true);this.wait(320);return true;
+      }
+      this.enq(t,p,ev);                                   // un canto nunca se corta: lo nuevo espera su turno
+      if(!c&&!this.nx)this.wait(this.free-now);
+      return true;
     }
     return this.play(t,p,ev);
   },
@@ -344,8 +367,9 @@ const DLG={
   end(c){
     if(this.cur!==c)return;
     clearTimeout(this.tm);this.cur=null;
-    const n=this.pend;this.pend=null;
-    if(n&&Date.now()-n.at<5000)this.play(n.t,n.p,n.ev);
+    const gap=c.p<1?550:750;                              // respiro entre frase y frase
+    this.free=Date.now()+gap;
+    if(this.q.length)this.wait(gap);
     else if(ST=='game')render();
   }
 };
@@ -425,7 +449,7 @@ const INS=[
  ["Sisi, tu vieja. ¿Por qué no jugás mejor?", "Seguila vos, campeón, que tu mano es tristísima.", "… ¿y si jugás mejor, che?", "Dejá de boquear, pajero.", "Si sos malo no es mi culpa.", "Qué picante el nene. Tirá, dale.", "Dale, rompé las bolas en otro lado."],
  ["Dejá de boquear y jugá con las cartas.", "Menos boca y más cartas, che.", "Mucho boquear… tirá una carta, a ver.", "Eso en el club te cuesta la silla."],
  ["Ah, cuchalo al pibe. Yo te voy a enseñar cuántos pares son tres botas.", "Ah, mirá vos… ya vas a ver cuántos pares son tres botas.", "Prepará que te va a tocar bailar con la más fea."]];
-const INSRE=/\b(boludo|boluda|pelotudo|pelotuda|idiota|estupido|estupida|imbecil|tarado|tarada|forro|forra|mierda|payaso|inutil|basura|tonto|tonta|cagon|mogolico|burro|manco|bobo|ladron|chanta|pesimo|concha|hdp|hijo de puta|hijo de mil)\b/;
+const INSRE=/\b(boludo|boluda|pelotudo|pelotuda|idiota|estupido|estupida|imbecil|tarado|tarada|forro|forra|mierda|payaso|inutil|basura|tonto|tonta|cagon|mogolico|burro|manco|bobo|ladron|chanta|pesimo|concha|hdp|hijo de puta|hijo de mil|gil|gila|salame|choto|chota|nabo|pajero|otario|ganso|perdedor|malo|lento|viejo choto|viejo de mierda|chupame|andate)\b/;
 function setB(t){if(!DLG.busy())BUB=t}
 /* Chamuyo: la IA "adivina" o inventa cartas del jugador. Usa SOLO lo que está a la vista
    (la última carta que tiró) y el azar; nunca mira la mano real del jugador. */
@@ -4652,7 +4676,7 @@ window.ban=function(t,c,w){
     var e=now()-t0;
     if(!plan){
       var cur=DLG.cur,fresh=cur&&DLG.last>=t0-50;
-      if(!fresh){if(e>160)return go();return setTimeout(wait,40)}
+      if(!fresh){if(e>160&&!(DLG.q0&&DLG.q0()&&e<7000))return go();return setTimeout(wait,40)}
       var wa=wordAt(cur.t,t);plan={line:cur.t,start:DLG.last,w:wa};
     }
     if(plan.w===-1){if(speaking()&&e<9000)return setTimeout(wait,60);return go()}
@@ -5257,6 +5281,7 @@ W.tqImp=function(){
   return '<div class="cf-sec"><h3>Hablar y escuchar</h3><div class="cf-gr">'+
     r(tqMicOn(),SV.mic,'Cantar hablando','Decís «envido», «truco» o «quiero» y el juego lo canta por vos. Los botones siguen andando.','tqSwMic()')+
     r(tqVocesOn(),SV.boca,'Los personajes hablan','El rival canta y te contesta en voz alta.','tqSwVoces()')+
+    (W.TQWH?r(TQWH.on(),SV.mic,'Oído con IA (beta)','<span id="tqwh-est">'+TQWH.estado()+'</span>','tqSwWh()'):'')+
     '<div class="cf-seg"><button class="cf-b" onclick="tqEntrenar()">'+(tr?'Volver a enseñarle tu voz':'Enseñale tu voz')+'</button>'+(tr?'<button class="cf-b" onclick="tqOlvidar()">Borrar mi voz</button>':'')+'</div>'+
     '<small style="text-align:center">'+(tr?'Ya aprendió cómo hablás. Queda guardado solo en este celular.':'Si no te entiende, repetís los cantos un minuto y aprende tu forma de hablar.')+'</small></div></div>';
 };
@@ -5552,16 +5577,26 @@ var VE={
       else{VE.hot=0;VE.nf+= (r-VE.nf)*(r<VE.nf?.25:.03)}
     }else{
       var g=VE.seg;g.L.push(x);g.d+=dt;g.pk=Math.max(g.pk,r);g.q=r<Math.max(th*.8,g.pk*.07)?g.q+dt:0;
-      if(g.q>.22||g.d>2.4){VE.seg=null;VE.pre=[];if(g.d-g.q<.16||g.d>2.4)return;
+      var gmx=W.TQWH&&TQWH.on()?7:2.4;if(g.q>(gmx>3?.45:.22)||g.d>gmx){VE.seg=null;VE.pre=[];if(g.d-g.q<.16||g.d>gmx)return;
         var n=0;g.L.forEach(function(a){n+=a.length});var y=new Float32Array(n),o=0;g.L.forEach(function(a){y.set(a,o);o+=a.length});VE.palabra(y,sr)}
     }
   },
   palabra:function(y,sr){
+    /* v54: si el canto vino cortado ("real" … "envido"), espera un toque y junta los dos pedazos */
+    if(!VE.cb&&!VE._j){
+      if(VE._h){clearTimeout(VE._h.t);var h0=VE._h.y,z=new Float32Array(h0.length+y.length);z.set(h0);z.set(y,h0.length);VE._h=null;y=z}
+      else if(y.length/sr<.75){VE._h={y:y,t:setTimeout(function(){var h=VE._h;VE._h=null;if(!h)return;VE._j=1;try{VE.palabra(h.y,sr)}finally{VE._j=0}},450)};return}
+    }
+    if(!VE.cb&&ST=='game'&&G&&!HSW&&W.TQWH&&TQWH.oye(y,sr))return;      /* v55: con el oído con IA, Whisper se encarga */
+    var dur=y.length/sr;
     var F=VZC.feat(VZC.trim(y,sr),sr);if(!F)return;
     if(VE.cb){VE.cb(F);return}
     if(ST!='game'||!G||HSW)return;
     var ok=validos().filter(function(k){return BASE[k]});if(!ok.length)return;
     var R=VZC.match(F,VE.tpl(),ok),a=R[0],b=R[1];if(!a||a.d>4.5)return;
+    /* v54: lo largo no es lo corto: "real envido" dura más que "envido", "retruco" más que "truco" */
+    var lar={envido:['real_envido','falta_envido'],truco:['retruco']}[a.k];
+    if(lar&&dur>(a.k=='envido'?.85:.7)){var rr=R.filter(function(z){return lar.indexOf(z.k)>=0})[0];if(rr&&rr.d<=a.d*1.12&&rr.d<4.6){vm('Escuché: '+NOM[rr.k].toUpperCase());hace({a:rr.k});return}}
     if(a.d<=4.15&&(!b||a.d/b.d<=.985)){vm('Escuché: '+NOM[a.k].toUpperCase());hace({a:a.k})}
     else{vm('¿Qué cantaste?');chips(R.filter(function(z){return z.d<4.8}).slice(0,3).map(function(z){return z.k}))}
   }
@@ -5569,7 +5604,7 @@ var VE={
 W.TQVE=VE;W.TQVAL=validos;
 
 var SRC=W.SpeechRecognition||W.webkitSpeechRecognition,MALO=ls.get('tqsrmal')||0,RAP=0;
-function propio(){return VE.trained()||!SRC||(MALO&&now()-MALO<864e5)}
+function propio(){return (W.TQWH&&TQWH.on())||VE.trained()||!SRC||(MALO&&now()-MALO<864e5)}
 async function arrancaVE(){
   try{await VE.start();LIS=true;rm();vm(VE.trained()?'Te escucho. Cantá cuando quieras.':'Te escucho. Decí el canto solo, clarito: «envido».')}
   catch(e){LIS=false;CONT=false;rm();vm(e&&e.name=='NoHay'?'Este navegador no deja usar el micrófono. Jugá con los botones.':'Falta el permiso del micrófono: tocá el candado de la dirección y permitilo.')}
@@ -6584,12 +6619,12 @@ function acusa(by){
     _ban('¡MENTIRA!<br><small>'+fake+' no existe</small>','pen',by);
     lg('🤥 '+(HS?who(caller)+' cantó':caller==='p'?'Cantaste':'La IA cantó')+' '+fake.toLowerCase()+' (era '+real.toLowerCase()+'): +1 para '+who(by)+(p.k==='t'?'. El canto no vale: la mano sigue valiendo '+G.pts+'.':'. Queda envido.'));
     if(!HS&&by==='p')try{dispatchEvent(new CustomEvent('tq-logro',{detail:'cazador'}))}catch(e){}
-    if(!HS){if(caller==='a')dice(pick(['Bueno, bueno… me agarraste.','Uh, ¡me viste! Era para ver si estabas despierto.','Está bien, no canté nada.']));else dice(pick(['¡Trucho! A mí no me la vas a hacer.',fake+'… ¿me viste cara de nuevo?','Jaja, te agarré. Eso no existe.']))}
+    if(!HS){if(caller==='a')dice(W.TQB?TQB.p('acusado',['Bueno, bueno… me agarraste.','Uh, ¡me viste! Era para ver si estabas despierto.','Está bien, no canté nada.']):pick(['Bueno, bueno… me agarraste.','Uh, ¡me viste! Era para ver si estabas despierto.','Está bien, no canté nada.']));else dice(pick(['¡Trucho! A mí no me la vas a hacer.',fake+'… ¿me viste cara de nuevo?','Jaja, te agarré. Eso no existe.']))}
   }else{
     S[caller]+=1;
     _ban('¡NO ERA MENTIRA!','t2',caller);
     lg('🤥 '+who(by)+' dijo "¡mentira!" y no lo era: +1 para '+who(caller)+'.');
-    if(!HS){if(caller==='a')dice(pick(['¿Mentira? Escuchá bien, que dije lo que dije.','Nada de mentira. Punto para mí.']));else dice(pick(['Uy… era de verdad. Perdón.','¿No era? Bueno, me equivoqué.']))}
+    if(!HS){if(caller==='a')dice(W.TQB?TQB.p('acusa_mal',['¿Mentira? Escuchá bien, que dije lo que dije.','Nada de mentira. Punto para mí.']):pick(['¿Mentira? Escuchá bien, que dije lo que dije.','Nada de mentira. Punto para mí.']));else dice(pick(['Uy… era de verdad. Perdón.','¿No era? Bueno, me equivoqué.']))}
   }
   fin2();return true;
 }
@@ -6686,7 +6721,7 @@ function pide(si){
     _ban('¡MENTIROSO!<br><small>dijo '+t.dx+' y tenía '+t.rx+'</small>','pen',y);
     lg('🤥 '+(HS?nombre(t.win)+' dijo ':t.win==='p'?'Dijiste ':'La máquina dijo ')+t.dx+(!HS&&t.win==='p'?' y tenías ':' y tenía ')+t.rx+': el envido (+'+t.n+') pasa para '+nombre(t.lose)+'.');
     if(!HS){var _s=DLG.say;DLG.say=function(a,b,k){if(String(k||'').indexOf('tq_tantos_')===0)return false;return _s.apply(DLG,arguments)};setTimeout(function(){DLG.say=_s},50);
-      if(x==='a')dice(pick(['Bueno… se me fue un poco la mano con los tantos.','Uy, me agarraste. No eran tantos.']));else dice(pick(['¿'+t.dx+'? ¡Si tenías '+t.rx+'! Devolvé los puntos.','Mostrá, mostrá… ¡mentiroso!']))}
+      if(x==='a')dice(W.TQB?TQB.p('tantos_mentira',['Bueno… se me fue un poco la mano con los tantos.','Uy, me agarraste. No eran tantos.']):pick(['Bueno… se me fue un poco la mano con los tantos.','Uy, me agarraste. No eran tantos.']));else dice(pick(['¿'+t.dx+'? ¡Si tenías '+t.rx+'! Devolvé los puntos.','Mostrá, mostrá… ¡mentiroso!']))}
   }else{
     _ban('ESTABAN','te',x);
     lg('✅ '+nombre(t.lose)+' pidió los tantos: '+nombre(t.win)+' tenía '+t.rx+', estaban.');
@@ -6964,7 +6999,7 @@ function cazada(by){
   ban('¡MENTIRA!<br><small>'+(by==='p'?'El quiero lo tenías vos':'El quiero lo tenía la máquina')+'</small>','pen',by);
   lg('🤥 '+(caller==='p'?'Cantaste ':'La IA cantó ')+canto.toLowerCase()+' sin tener el quiero y '+(by==='p'?'la agarraste':'te agarró')+': +1 para '+who(by)+'. La mano sigue valiendo '+G.pts+'.');
   if(by==='p'){
-    dice(pick(['Uh… ¿el quiero era tuyo? Bueno, me agarraste.','Jaja, era para ver si estabas atento.','Está bien, está bien: el quiero lo tenías vos.']),'mq_c_'+HN);
+    dice(window.TQB?TQB.p('sin_quiero',['Uh… ¿el quiero era tuyo? Bueno, me agarraste.','Jaja, era para ver si estabas atento.','Está bien, está bien: el quiero lo tenías vos.']):pick(['Uh… ¿el quiero era tuyo? Bueno, me agarraste.','Jaja, era para ver si estabas atento.','Está bien, está bien: el quiero lo tenías vos.']),'mq_c_'+HN);
     try{dispatchEvent(new CustomEvent('tq-logro',{detail:'cazador'}))}catch(e){}
   }else{
     var _vz=(W.tqMentirosoDe?W.tqMentirosoDe():0)>=3;dice(pick(_vz?['Otra vez con lo mismo… ya te tengo junado, mentiroso.','A vos ya te conozco. El quiero es mío.','¿De nuevo? Ya sé cómo jugás, pibe.']:['¡Epa! Si yo te quise, el que sube soy yo. ¿Me viste cara de nuevo?','¿'+canto+' vos? El quiero es mío, pibe. Punto para mí.','Nono, ¡mentiroso! El quiero lo tengo yo.']),'mq_a_'+HN);
@@ -7125,7 +7160,7 @@ W.resT=function(w,r){
   var o=_rT.apply(this,arguments);
   if(ria){
     var risa=[['¡Jijiji! ¿Me lo quisiste? Jiji…','Jiji, ya está, ya está.'],['Jajaja… ¿viste lo que hice? Ya fue, ya lo quisiste.','Jaja, el quiero era tuyo, campeón. Tarde.'],['Jaja… ¿no te diste cuenta? El quiero lo tenías vos. Ya está, ya cagaste.','Jeje… tarde, pibe. Ya lo quisiste.'],['Je. El quiero era tuyo, pibe. Ahora ya está.','Mm… je. Tarde para avivarse.']][lv()];
-    setTimeout(function(){dice(pick(risa),'risa_'+HN)},1400);
+    setTimeout(function(){dice(W.TQB?TQB.p('risa',risa):pick(risa),'risa_'+HN)},1400);
   }
   return o;
 };
@@ -7213,6 +7248,532 @@ W.render=function(){
   }catch(e){}
   return r;
 };
+})();
+</script>
+<script id="v50-viejo-frases-js">
+/* ===== v50: frases del Viejo para momentos muy puntuales =====
+   Cada regla dice en qué canto o reacción entra (k), cuándo (c) y con qué probabilidad (pr).
+   Si se cumple, el Viejo usa esa frase en vez de una genérica. Cada frase sale una sola vez por partida.
+   Para sumar frases nuevas: agregá una línea a REGLAS o a MESA/MAZO. */
+(function(){
+'use strict';
+var W=window,D=document;
+var USADAS=new Set();
+function on(){try{return DL==3&&!HS}catch(e){return false}}
+function mesa(){try{return D.documentElement.getAttribute('data-mesa')||''}catch(e){return ''}}
+function fa(){return TG-S.a}               // lo que le falta al Viejo
+function fp(){return TG-S.p}               // lo que te falta a vos
+function ec(){return (G&&G.ec)||[]}
+function previo(){var c=ec();return c.length>=2?c[c.length-2]:''}   // lo que cantaste vos antes de su canto
+function tieneF(){return ec().indexOf('F')>=0}
+function tieneR(){return ec().indexOf('R')>=0}
+function esEnv(){return ec().length>0}
+function tv(){return G&&G.pend&&G.pend.k=='t'?G.pend.v:0}            // truco que está en juego (canto o no quiero)
+function res(){return (G&&G.res)||[]}
+function carta(){return G&&G.tb&&G.tb.p}
+function es(c,n,s){return c&&c.n==n&&c.s==s}
+
+/* ---------- mesas ---------- */
+var MESA={
+ 'pinky-lu':{open:['Mesa rosa… esta mesa patea para el otro lado, me parece.','Uy, la mesa rosa. Esta patea para el otro lado, ya vas a ver.'],lose:['¿Viste? Te dije que esta mesa patea para el otro lado.'],win:['Ni la mesa rosa te salvó, pibe.']},
+ 'joker':{open:['Mesa de payaso. A ver quién se ríe al final.'],lose:['Hoy el payaso de la mesa soy yo, parece.'],win:['El que se ríe último se ríe mejor, pibe.']},
+ 'dark-purple':{open:['Mucho violeta para mi gusto. Se juega igual.'],win:['En lo oscuro también se ve quién sabe.']},
+ 'casino':{open:['Paño verde. Acá me crié yo, pibe.'],win:['En el paño verde no se discute conmigo.'],lose:['Hasta el casino paga de vez en cuando.']},
+ 'madera':{open:['Mesa de bar, como Dios manda. Acá aprendí todo.'],win:['En el bar siempre gana el de la casa.']},
+ 'bordeux':{open:['Mesa fina. Pero el truco es el mismo de siempre.']},
+ 'crema':{open:['Mesa clarita. Así no se esconde nada.']},
+ 'blasty':{open:['Mesa con mucho color. El color no gana manos, eh.']},
+ 'patriota':{open:['Celeste y blanca. Acá se juega con el pecho.'],win:['Con la celeste y blanca no se pierde, pibe.']}
+};
+/* ---------- mazos ---------- */
+function mazo(){
+  try{
+    if(typeof ltOn=='function'&&ltOn())return ['Cartas de dibujito… en mis tiempos jugábamos con las de verdad.','Con estas cartitas de dibujos animados no me vas a ablandar, eh.'];
+    if(typeof nobleOn=='function'&&nobleOn())return ['Mazo noble. Así se juega, como antes.'];
+  }catch(e){}
+  return [];
+}
+function deMesa(cual){var m=MESA[mesa()];return m&&m[cual]||[]}
+
+/* ---------- reglas ---------- */
+var REGLAS=[
+ /* falta envido */
+ {k:'falta_int',pr:.95,c:function(){return fp()<=2&&/[ER]/.test(previo())},f:['Ahí queda una. Falta envido.','¿Envido a una de terminar? Ahí queda una: falta envido.']},
+ {k:'falta_int',pr:.85,c:function(){return fp()<=3},f:['Antes de que llegues: falta envido.','Te falta poquito, ¿no? Falta envido, a ver si llegás.']},
+ {k:'falta_int',pr:.85,c:function(){return fa()<=3},f:['Me falta una y la vengo a buscar. Falta envido.','Para cerrar la noche: falta envido.']},
+ {k:'falta_int',pr:.6,c:function(){return S.p-S.a>=8},f:['Falta envido. Acá se acomoda todo de un saque.']},
+ {k:'falta_int',pr:.6,c:function(){return S.a-S.p>=10},f:['Falta envido. Así terminamos y me voy a dormir la siesta.']},
+ /* envido y real envido */
+ {k:'envido_int',pr:.7,c:function(){return S.p+S.a==0&&ec().length==1},f:['Para ir abriendo el boliche: envido.','Arranquemos con algo. Envido.']},
+ {k:'envido_int',pr:.6,c:function(){return previo()=='E'},f:['Envido sobre envido. Me gusta la charla.']},
+ {k:'envido_int',pr:.7,c:function(){return fa()<=2},f:['Envido. Con esto me voy a casa.']},
+ {k:'real_int',pr:.7,c:function(){return previo()=='E'},f:['¿Envido me cantás? Real envido, tomá.','A tu envido le pongo real. Hacé las cuentas.']},
+ /* truco */
+ {k:'truco_int',pr:.9,c:function(){return fa()<=2&&fp()<=2},f:['Esta define todo, pibe. Truco.','Acá se termina el cuento: truco.']},
+ {k:'truco_int',pr:.8,c:function(){return fa()<=2},f:['Con esta me voy a casa. Truco.','Me falta un cachito… truco.']},
+ {k:'truco_int',pr:.8,c:function(){return fp()<=2},f:['No te vas a ir tan fácil. Truco.','Despacito, que todavía no ganaste. Truco.']},
+ {k:'truco_int',pr:.5,c:function(){return res().length==1&&res()[0]=='a'},f:['Primera es mía. Truco.','Con la primera en el bolsillo: truco.']},
+ {k:'truco_int',pr:.6,c:function(){return res().length==1&&res()[0]=='t'},f:['Parda la primera… y canto. Truco.']},
+ {k:'truco_int',pr:.5,c:function(){return res().length==1&&res()[0]=='p'},f:['Me ganaste la primera. ¿Y? Truco.']},
+ {k:'retruco_int',pr:.7,c:function(){return fa()<=3},f:['Retruco. Y que sea la última.']},
+ {k:'retruco_int',pr:.5,c:function(){return res().length==0},f:['¿Truco de entrada? Retruco, pibe. Tomá.']},
+ {k:'vale_int',pr:.8,c:function(){return fp()<=4||fa()<=4},f:['Vale cuatro. Acá se termina el baile.']},
+ {k:'vale_int',pr:.4,c:function(){return true},f:['Si ya estamos en el baile… vale cuatro, y bailemos.']},
+ /* el Viejo quiere */
+ {k:'quiero_int',pr:.9,c:function(){return esEnv()&&tieneF()},f:['¿Falta envido? Ya estamos en el baile… vamos a bailar. Quiero.']},
+ {k:'quiero_int',pr:.6,c:function(){return esEnv()&&fp()<=3},f:['Quiero. Pero de acá no pasás.']},
+ {k:'quiero_int',pr:.4,c:function(){return esEnv()&&tieneR()},f:['Real envido… quiero. Vamos a contar despacito.']},
+ {k:'quiero_int',pr:.5,c:function(){return !esEnv()&&G&&G.pts==4},f:['Quiero el vale cuatro. Esto es como el último tango.']},
+ {k:'quiero_int',pr:.6,c:function(){return !esEnv()&&G&&G.pts>=3},f:['Ya estamos en el baile, vamos a bailar. Quiero.','Si ya estamos en el baile, bailemos. Quiero.']},
+ /* el Viejo no quiere */
+ {k:'no_int',pr:.7,c:function(){return esEnv()&&tieneF()},f:['¿Falta envido? Con esa no bailo, pibe. No quiero.']},
+ {k:'no_int',pr:.5,c:function(){return tv()==4},f:['Vale cuatro… andá, llevátelo. No quiero.']},
+ /* te achicás */
+ {k:'chic',pr:.6,c:function(){return tv()==4},f:['¿Llegó el vale cuatro y te sentaste? Así no se baila.']},
+ {k:'chic',pr:.6,c:function(){return esEnv()&&tieneF()},f:['¿No querés la falta? Lo sabía. Te tiembla el pulso.']},
+ {k:'chic',pr:.6,c:function(){return fp()<=2},f:['Tan cerquita y te achicás. Así no se gana, pibe.']},
+ {k:'pq',pr:.5,c:function(){return G&&G.pts>=3},f:['Bueno… ya estamos en el baile, vamos a bailar.']},
+ /* fin de la mano */
+ {k:'win',pr:.9,c:function(){return S.a>=TG&&S.a-S.p<=2},f:['Por un pelo… pero el pelo es mío.','Ajustadito. Así me gusta ganar.']},
+ {k:'win',pr:.8,c:function(){return S.a>=TG&&S.a-S.p>=15},f:['Paliza, pibe. Andá a practicar con tu sobrino.']},
+ {k:'win',pr:.35,c:function(){return deMesa('win').length>0},f:function(){return deMesa('win')}},
+ {k:'lose',pr:.6,c:function(){return S.p<TG&&fp()<=2},f:['Te falta una. No festejes antes de tiempo.']},
+ {k:'lose',pr:.6,c:function(){return S.p>=TG},f:['Bien jugado. Hoy me ganaste… no te acostumbres.']},
+ {k:'lose',pr:.35,c:function(){return deMesa('lose').length>0},f:function(){return deMesa('lose')}},
+ /* cartas que tirás vos */
+ {k:'alta',pr:.85,c:function(){return es(carta(),1,'espada')&&res().length==0},f:['¿Salís con el ancho de espada? Valiente o apurado.','El ancho de entrada… o sos muy bueno o muy ansioso.']},
+ {k:'alta',pr:.7,c:function(){return es(carta(),1,'basto')},f:['El de basto. Mirá vos, sacaste el garrote.']},
+ {k:'alta',pr:.6,c:function(){return es(carta(),7,'espada')},f:['El siete de espada. Lindo, pero no es el ancho.']},
+ {k:'alta',pr:.6,c:function(){return es(carta(),7,'oro')},f:['El siete de oro… más lindo para el envido que para esto.']}
+];
+W.TQV50={REGLAS:REGLAS,MESA:MESA};
+
+function especial(k){
+  for(var i=0;i<REGLAS.length;i++){
+    var r=REGLAS[i];if(r.k!==k)continue;
+    var ok=false;try{ok=r.c()}catch(e){}
+    if(!ok)continue;
+    var f=typeof r.f=='function'?r.f():r.f;
+    var libres=f.filter(function(x){return W.TQF?TQF.libre(x):!USADAS.has(x)});
+    if(!libres.length||Math.random()>r.pr)continue;
+    var t=libres[Math.floor(Math.random()*libres.length)];if(W.TQF)TQF.usar(t);else USADAS.add(t);return t;
+  }
+  return '';
+}
+var MDK={truco:'😈',envido:'😈',real:'😈',falta:'😈',win:'😎',lose:'😤',no:'😬',chic:'😏',quiero:'😏',pq:'😏',alta:'😮',retruco:'😈',vale:'🔥'};
+var _sayK=W.sayK;W.TQ_SAYK0=_sayK;
+W.sayK=function(k,p,ev,pre){
+  if(on()){var t=especial(k);if(t){MD=MDK[String(k).replace('_int','')]||'😏';return DLG.say(t,p,ev)}}
+  return (W.TQ_CTX||_sayK).apply(this,arguments);
+};
+
+/* ---------- al arrancar la partida: comenta la mesa o el mazo ---------- */
+var _nh=W.nh;
+W.nh=function(){
+  var o=_nh.apply(this,arguments);
+  try{
+    if(HN<=1)USADAS.clear();
+    if(on()&&HN<=1&&S.p+S.a==0&&Math.random()<.8){
+      var m=deMesa('open'),z=mazo(),op=m.length&&(!z.length||Math.random()<.65)?m:z;
+      if(op.length){var t=op[Math.floor(Math.random()*op.length)];later(function(){if(G&&!G.over)DLG.say(t,1,'v50_open_'+HN)},1500)}
+    }
+  }catch(e){}
+  return o;
+};
+
+/* ---------- más respuestas del Viejo cuando lo insultás ---------- */
+try{['Seguí boqueando, que la boca no suma puntos.','Con la lengua no se gana, pibe. Con las cartas.','Eso decíselo al mazo, a ver si te escucha.','Insultá tranquilo. Yo anoto.'].forEach(function(x){if(INS[3].indexOf(x)<0)INS[3].push(x)})}catch(e){}
+})();
+</script>
+<script id="v51-frases-sin-repetir-js">
+/* ===== v51: frases que no se repiten por 3 partidas + quejas de las cartas =====
+   1) Cada frase que dice un personaje queda anotada en el celu con el número de partida.
+      No vuelve a salir hasta 3 partidas después. Si ya se usaron todas, sale la que hace más que no se dice.
+   2) "Qué cartas de mierda" no es un insulto al rival: el personaje contesta a tu queja.
+   3) Los personajes también se quejan de sus cartas a veces (con verdad o de farol). */
+(function(){
+'use strict';
+var W=window,KEY='tq_frases_v1',ESPERA=3;
+function cargar(){try{var m=JSON.parse(localStorage.getItem(KEY)||'null');if(m&&m.u)return m}catch(e){}return {p:1,s:0,u:{}}}
+var M=cargar();
+function guardar(){
+  try{
+    var k=Object.keys(M.u);
+    if(k.length>2500){k.sort(function(a,b){return M.u[a][1]-M.u[b][1]});k.slice(0,k.length-2000).forEach(function(x){delete M.u[x]})}
+    localStorage.setItem(KEY,JSON.stringify(M));
+  }catch(e){}
+}
+var TQF=W.TQF={
+  libre:function(x){var u=M.u[x];return !u||u[0]<=M.p-ESPERA},
+  usar:function(x){M.u[x]=[M.p,++M.s];guardar()},
+  partida:function(){return M.p}
+};
+function elegir(arr){
+  if(!arr||!arr.length)return '';
+  var libres=arr.filter(TQF.libre),x;
+  if(libres.length)x=libres[Math.floor(Math.random()*libres.length)];
+  else{                                                   // ya salieron todas: la que hace más tiempo que no se dice
+    var min=Infinity,cand=[];
+    arr.forEach(function(a){var s=M.u[a]?M.u[a][1]:0;if(s<min){min=s;cand=[a]}else if(s===min)cand.push(a)});
+    x=cand[Math.floor(Math.random()*cand.length)];
+  }
+  TQF.usar(x);return x;
+}
+W.pickNoRep=elegir;
+
+/* cada partida nueva suma una al contador */
+var _play=W.play;
+W.play=function(){M.p++;guardar();return _play.apply(this,arguments)};
+
+/* ---------- 2) te quejás de tus cartas ---------- */
+var COSA=/\b(carta|cartas|mano|manos|mazo|suerte|me toco|me tocaron|me vino|me vinieron|me dieron|repartiste|repartis|repartio|me sale|me salen)\b/;
+var MAL=/\b(mierda|malas|mala|choto|chotas|chota|horrible|horribles|basura|cagada|ortiva|fea|feas|pedorra|pedorras|garcha|asco|desastre|orto|porqueria|nada|cualquiera|una lagrima|para llorar)\b/;
+var SOLA=/\b(no (me )?(vino|viene|entra|tengo|ligo|ligue) nada|no ligo una|no me entra una|no me viene una|que mala leche|que yeta|estoy salado|que mufa)\b/;
+var QUEJA={
+ 0:['¡Yo también tengo feas! …bueno, no sé, ¿estas son feas?','¿Querés que te cambie una? Ah, no, no se puede, ¿no?','Las mías son re lindas. Bah, creo.','No llores, tío, que me pongo triste yo también.'],
+ 1:['Jaja, llorón. Jugá con lo que tenés.','Sí, sí, todos tienen malas cartas. Re.','Eso decís para que no te cante, ¿no?','Dale, no llores, che. Tirá.','Uh, qué mala suerte… para vos.'],
+ 2:['Las cartas son las que son. Jugá.','En la liga también se quejaban y perdían igual.','Mala suerte… o mala cara de póker, no sé.','Quejarse no suma puntos.'],
+ 3:['¿Cartas malas? Eso dicen todos antes de cantar truco.','Llorá nomás, pibe. Yo igual no te creo.','Si tenés tan malas, andate al mazo. ¿No? Ah, mirá vos…','Las cartas no tienen la culpa. La culpa es del que las juega.','Cuando uno dice que no tiene nada, algo tiene.','Quejate tranquilo, que yo te miro la cara igual.','Con cartas malas también se gana. Preguntame a mí.','Ese llanto lo conozco. Es de farol.','A mí en el setenta y ocho me tocaron peores y gané igual.','Mirá cómo llora… debe tener el siete de espada escondido.']
+};
+function esQueja(tl){return SOLA.test(tl)||COSA.test(tl)&&MAL.test(tl)}
+var _hear=W.hear;
+W.hear=function(t){
+  try{
+    var tl=norm(t||'');
+    if(ST=='game'&&G&&!HS&&tl&&esQueja(tl)&&parseCmd(t).accion=='ninguna'){
+      var ls=norm(DLG.lastT||'');
+      if(ls&&Date.now()-DLG.last<8000&&(ls.indexOf(tl)>=0||tl.indexOf(ls)>=0))return Promise.resolve();   // es el eco de su propia voz
+      if(tl===lastHeard&&Date.now()-lastHeardT<2500)return Promise.resolve();
+      lastHeard=tl;lastHeardT=Date.now();
+      try{$('vm').textContent='Dijiste: '+t}catch(e){}
+      DLG.newEvent();CHT=0;MD=DL==3?'🧐':'😏';
+      DLG.say(elegir(QUEJA[DL]||QUEJA[1]),1,'queja_'+Date.now());
+      return Promise.resolve();
+    }
+  }catch(e){}
+  return _hear.apply(this,arguments);
+};
+
+/* ---------- 3) el personaje se queja de sus cartas (a veces es mentira) ---------- */
+var PROPIA={
+ 0:['Mis cartas son raras… ¿esta para qué sirve?','Uy, me tocaron todas chiquitas.'],
+ 1:['Qué cartas de mierda, loco.','Na, qué mano chota me tocó.','Con esto no gano ni en el celu.','Uff… ni una buena, che.'],
+ 2:['Mano fea. Bah, ya veremos.','Hoy el mazo no me quiere.','Nada que hacer con esto… o eso te digo.'],
+ 3:['Qué cartas me tocaron, Dios mío…','Uh… otra vez esta porquería.','Qué mano de porquería. Bah, ya veremos.','Ni para el envido me alcanza… o eso te digo.','Con esto no le gano ni a la escoba de quince.','Las cartas hoy están enojadas conmigo.']
+};
+W.TQ51={QUEJA:QUEJA,PROPIA:PROPIA};
+var ULT=-9;
+var _nh=W.nh;
+W.nh=function(){
+  var o=_nh.apply(this,arguments);
+  try{
+    if(!HS&&G&&!G.over&&HN-ULT>=4&&HN>1){
+      var f=G.h.a.reduce(function(s,c){return s+pw(c)},0);   // 3 a 42
+      var floja=f<=15,buena=f>=27;
+      var p=floja?[.1,.14,.12,.16][DL]:buena?[0,.05,.04,.07][DL]:0;  // con buenas, a veces miente
+      if(Math.random()<p){ULT=HN;var t=elegir(PROPIA[DL]||PROPIA[1]);later(function(){if(G&&!G.over&&!G.pend)DLG.say(t,1,'propia_'+HN)},1800)}
+    }
+  }catch(e){}
+  return o;
+};
+})();
+</script>
+<script id="v52-banco-de-frases-js">
+/* ===== v52: banco de frases (más de 1000, por personaje y por situación) =====
+   B[código][nivel] = frases. Niveles: 0 Sobrinito · 1 Adolescente · 2 Finalista · 3 Viejo.
+   GR dice qué códigos usa cada situación del juego. Para sumar frases: agregalas al código que corresponda. */
+(function(){
+'use strict';
+var W=window;
+var B={"A_cerca": [["Estamos casi iguales… me da un poco de miedo.", "Uhhh, falta poquito. ¿Gano yo?"], ["Estamos a uno, che. Se pone picante.", "Casi casi… no aflojes ahora, máquina.", "A un punto y te ponés nervioso, se te nota.", "Estamos apretados. Cuidado con lo que cantás.", "A uno. Que se note quién tiene oficio."], ["Estamos a uno. Jugá limpio.", "Marcador apretado. Sin teatro.", "A un punto. No regalo nada.", "Estamos apretados. Cuidado con lo que cantás.", "Con este marcador, el error sale caro.", "A uno. Que se note quién tiene oficio."], ["Estamos a uno… pensá antes de cantar.", "Con este marcador, cada tanto pesa doble.", "A un pasito, pibe. No te duermas.", "Casi cerramos. O casi cerrás vos.", "Con este marcador, el error sale caro.", "A uno. Que se note quién tiene oficio."]], "A_ia_arriba": [["Voy ganando… ¿estoy jugando bien?"], ["Te estoy ganando, capo. ¿Viste?", "Re cómodo. No te enojes.", "Ventaja mía. No te duermas igual."], ["Voy arriba. Seguí nomás.", "Marcador a favor. Sin apuro.", "Ventaja mía. No te duermas igual.", "Puntos de sobra no significan mano fácil."], ["Voy cómodo y todavía no aflojo.", "Te saco varios, pibe. Aprendé.", "La ventaja no se regala.", "Puntos de sobra no significan mano fácil."]], "A_ia_abajo": [["Voy perdiendo… pero casi casi te alcanzo."], ["Estoy abajo pero no arrugo, che.", "Remontada en camino, máquina.", "Perdiendo no es perdido."], ["Abajo. Hay que pelearla.", "Una mano a la vez.", "Perdiendo no es perdido.", "Cuando vas atrás, se canta con más hambre."], ["Voy atrás, pero el truco no pregunta el marcador.", "De a una se vuelve, pibe.", "Remonto o me hundo: se pelea igual.", "Cuando vas atrás, se canta con más hambre."]], "A_empate_mitad": [["Empatados… qué nervio.", "Ni vos ni yo. Todavía."], ["Empate, che. Que se rompa.", "Ni vos ni yo. Todavía."], ["Tablas. Seguimos.", "Ni vos ni yo. Todavía."], ["Empatados. Ahora se ve el oficio.", "Ni vos ni yo. Todavía."]], "B_env_canto_general": [["¡Envido! …creo que se decía así.", "Envido. ¿Está bien dicho?", "Envido… ¿ahora contás vos o yo?", "¡Envido! Me lo enseñó el tío.", "Envido… ¿se cuenta con los dibujitos?", "Ehh… ¡envido!"], ["¡Envido! ¿Te la bancás?", "Envido, máquina. Contá.", "Envido. Re seguro, eh.", "Envido. Dale los tantos.", "Envido, che. Dale que no tengo todo el día.", "¡Envido! Calentito, recién salido.", "Envido y que sea lo que sea."], ["Envido.", "Envido. Los tantos hablan.", "Envido, sin vueltas.", "Envido. Dale los tantos.", "Envido. Pensalo dos veces.", "Envido. Tu turno.", "Envido. Rápido.", "Envido, a ver."], ["Envido.", "Envido. Contá bien antes de hablar.", "El envido no se ruega: se canta.", "Envido, pibe… y no me apures.", "Envido. Pensalo dos veces.", "Envido. Y no pongas esa cara.", "Envido, mijo. Hagan juego.", "Envido… que los tantos no se pudren.", "Envido. Contá con los dedos si hace falta."]], "B_env_alto": [["Tengo hartos… ¡envido!"], ["Tengo unos tantos re lindos… envido.", "Si querés, lloramos los tantos después.", "Envido. Si cantás, que sea con algo."], ["Tantos lindos. Envido.", "Envido. Si cantás, que sea con algo."], ["Con lo que traigo, el envido es un favor.", "Envido. Y no son de mentira.", "Envido. Si cantás, que sea con algo."]], "B_env_bajo_farol": [["Envido… aunque no sé si tengo tanto."], ["Envido con cara de póker, che.", "Canto envido… ¿te arrugás?", "Farol de tantos. ¿Te la bancás?"], ["Envido. Creeme o no."], ["Envido… a ver si te asustás.", "A veces se canta con poco. A ver.", "Farol de tantos. ¿Te la bancás?"]], "B_env_cerca_marcador": [["Estamos casi iguales… ¡envido!"], ["Estamos a uno y te canto envido, máquina."], ["A uno. Envido.", "Marcador apretado: envido."], ["Estamos a uno… envido.", "Con este marcador, el envido duele.", "Marcador apretado: envido."]], "B_falta": [["¿Falta envido? …¡falta envido!", "Falta… suena a mucho, ¿no?"], ["¡Falta envido! Todo o nada, che.", "La falta, máquina. ¿Te da?", "Falta. Que tiemble la mesa."], ["Falta envido.", "Falta. Se define.", "Falta. Que tiemble la mesa."], ["Falta envido. Cuidado.", "Falta. Si no tenés, no cantes de más.", "Falta envido. Acá se ve quién sabe."]], "B_falta_cerca": [["Uhhh, falta y estamos casi iguales."], ["Estamos a uno… ¡falta!"], ["A un punto: falta.", "Falta con el marcador así: a muerte."], ["Estamos a uno. Falta envido.", "Falta. Acá se termina la discusión.", "Falta con el marcador así: a muerte."]], "B_real": [["¿Real envido? Real envido."], ["Real envido, che. Subo.", "Real. Pensalo."], ["Real envido.", "Real. Pensalo."], ["Real envido.", "Real envido. No regalo tantos.", "Real. Pensalo."]], "B_quiero_envido": [["Quiero… creo.", "Bueno, quiero. Dale.", "¡Quiero! …¿y ahora cuento?", "Bueno, dale, quiero."], ["Quiero, no me asustás.", "Dale, quiero. Contá.", "Quiero. Sin drama.", "Quiero, máquina. Largá los tantos.", "Obvio que quiero, che.", "Quiero y te gano, ya vas a ver."], ["Quiero.", "Quiero. Que se vean.", "Quiero. Sin drama.", "Quiero. Anotá la mesa.", "Quiero. Contá.", "Quiero, dale."], ["Quiero. Ahora sí hablamos.", "Quiero. Después no digas que no te avisé.", "Quiero. Anotá la mesa.", "Quiero. Contá tranquilo.", "Quiero, pibe. Vamos a ver esos tantos.", "Quiero. A esta altura no me achico por tantos."]], "B_no_envido": [["No quiero… no tengo casi nada.", "Paso. Mejor no.", "No quiero… tengo poquito.", "Mmm… no quiero, mejor."], ["No quiero. Esta te la regalo.", "Paso, che. Seguí.", "No quiero. Seguimos.", "Nah, no quiero. Llevátelo.", "No quiero, che. Hoy los tantos no me aman."], ["No quiero.", "Paso los tantos.", "No quiero. Seguimos.", "No quiero. Siguiente.", "Paso."], ["No quiero. Buen farol, capaz.", "El no quiero también es una carta.", "No quiero. Seguimos.", "No quiero. Los tantos te los regalo, por esta vez.", "No quiero. Me guardo para el truco.", "No quiero. No me gusta cómo cantaste."]], "B_son_buenas_pide_tantos": [["¿Son buenas? …son buenas.", "A ver… ¿cuánto tenías?"], ["Son buenas, máquina.", "Mostrá, mostrá. Quiero ver.", "Quiero ver esos tantos."], ["Son buenas.", "Mostrá.", "Quiero ver esos tantos.", "Pedí los tantos. Por las dudas."], ["Son buenas.", "Son buenas, ganaste.", "A ver esos tantos…", "Pedí los tantos. Por las dudas."]], "B_tantos_mentira_descubierta": [["Ay… mentí un poquito. Perdón."], ["Jaja… me re agarraste con los tantos.", "Bueno, bueno… me viste."], ["Estaban de menos. Punto tuyo."], ["Uh, me agarraste. No eran tantos.", "Se me fue un poco la mano con los tantos.", "Bueno, bueno… me viste."]], "B_env_respuesta_desconfiada": [["Envido… yo no sé si te creo."], ["Envido… ¿farol o posta, che?"], ["Envido tuyo. Mmm.", "Pensalo dos veces si querés que te crea."], ["Envido… ¿será de verdad?", "Cantás muy seguro. Me hace ruido.", "Pensalo dos veces si querés que te crea."]], "C_truco": [["¡Truco!", "Truco… ¿ahora grito o espero?", "Truco, capaz tengo algo.", "¡Truco! Mi tío dice que hay que gritarlo.", "Truco… ¿lo dije bien?", "¡Truuuco! Jiji.", "Te canto truco… no te enojes."], ["¡Truco, máquina! ¿Te la bancás?", "Truco, che. Pensalo.", "¡Truco! Y no me mires así.", "Truco. Dale.", "Truuuco, máquina.", "Te canto truco y me cebo un mate, che.", "Truco. Mirá que no es joda, eh.", "Dale que va: ¡truco!", "Truco, crack. A ver qué onda."], ["Truco.", "Truco. Sin vueltas.", "Truco. Ahora sí.", "Truco. Dale.", "Truco. Que se escuche.", "Truco. Te toca.", "Truco. Pensalo bien.", "Va truco.", "Truco. Respondé."], ["Truco, mijo. Con cariño.", "Truco. Hace cuarenta años que lo canto.", "Truco. No mires la cara, mirá las cartas.", "Truco, a ver si te bancás.", "Truco. Que se escuche.", "Truco. Y no me hagas repetir, que estoy grande.", "Truco, pibe. Despacito y con fe.", "Truco. Así cantaba mi viejo en el almacén.", "Truco… y que no se enfríe el mate.", "Truco. Ponete serio un ratito.", "Truco, mijo. La mesa pide."]], "C_truco_cerca": [["Estamos casi… ¡truco!"], ["Estamos a uno y te canto truco, che."], ["A uno. Truco.", "Truco con el partido así: serio."], ["Estamos apretados… truco.", "Con este marcador, el truco duele.", "Truco con el partido así: serio."]], "C_truco_ia_abajo": [["Voy perdiendo… pero ¡truco!"], ["Estoy perdiendo y te canto igual, máquina.", "Truco de remontada."], ["Abajo. Truco.", "Truco de remontada."], ["Voy atrás… truco. Hay que pelearla.", "Truco de remontada."]], "C_retruco": [["¿Re… retruco? ¡Retruco!", "Retruco… eso es más que truco, ¿no?", "¡Retruco! Esa me la sé.", "Retruco… ¿y ahora qué pasa?"], ["¡Retruco! ¿Y ahora?", "Retruco, máquina. No me achico yo.", "Retruco. Que se note.", "¡Retruco, papá!", "Retruco y no me tiembla nada, che.", "¿Truco? Retruco. Tomá."], ["Retruco.", "Retruco. Subí o bajá.", "Retruco. Que se note.", "Retruco. Sin miedo.", "Retruco. Seguimos.", "Retruco. Decidí vos."], ["Retruco, pibe.", "Retruco. ¿O te achicás otra vez?", "Retruco. El que se achica paga.", "Retruco. Sin miedo.", "Retruco. Y agarrate.", "Retruco, mijo. A esta edad no me asusto.", "Retruco. El truco se contesta así."]], "C_vale": [["Vale cuatro, ¿eso existe?", "¡Vale cuatro! Suena a mucho.", "¡Vale cuatro! ¿Es lo más grande que hay?"], ["¡Vale cuatro! Todo o nada.", "Vale cuatro, che. Se pone pesado.", "Vale cuatro. Última estación.", "¡Vale cuatro! Ahora sí se pudrió todo.", "Vale cuatro, máquina. Bancátela."], ["Vale cuatro.", "Vale cuatro. Se define.", "Vale cuatro. Última estación.", "Vale cuatro. Sin teatro.", "Vale cuatro. Hasta el final."], ["Vale cuatro. Acá se separa el trigo de la paja.", "Vale cuatro, mijo, y que Dios te agarre confesado.", "Vale cuatro… y no tiembles.", "Vale cuatro. Sin teatro.", "Vale cuatro. Ya no hay vuelta atrás.", "Vale cuatro, pibe. Rezá lo que sepas."]], "C_quiero_truco": [["Quiero… creo.", "Bueno, quiero. Dale.", "¡Quiero! Me animo.", "Quiero… ojalá gane."], ["Quiero, no me asustás.", "Bueno ya fue, quiero.", "Quiero. Dale nomás.", "Quiero, papá. Tirá que se ve.", "Re quiero, che.", "Quiero y me río después."], ["Quiero.", "Quiero. Jugamos.", "Quiero. Dale nomás.", "Quiero. Tirá.", "Quiero, sí."], ["Quiero. Ahora sí hablamos.", "Quiero. Que se note el oficio.", "Quiero. Dale nomás.", "Quiero. Jugá lo que tengas.", "Quiero, pibe. Ahora se ve.", "Quiero. No me hagas esperar."]], "C_no_truco_achique": [["¿Te achicaste? Yo tampoco tengo mucho.", "Ay, no querés… está bien.", "¿No querés? ¡Gané un puntito!", "Uy, no quiso. Bueno."], ["¿Ya arrugaste? Pensé que eras más.", "Jajaja, te me achicaste, máquina.", "Sabía que no te la bancabas.", "Arrugaste. Anotá.", "Jaja, se fue al toque.", "Te asustaste, che. Se nota.", "Arrugaste fuerte, máquina.", "¿Tan rápido? Ni pelea diste."], ["Te achicaste.", "No quiero. Esperable.", "El no quiero también es información.", "Arrugaste. Anotá.", "Bien. Guardá el orgullo para la próxima.", "Ok. Punto mío.", "Bien. Uno para mí.", "Esperaba otra cosa. Anoto."], ["Te achicaste. Clásico.", "No quiero… qué frase linda cuando no tenés nada.", "Pagá y seguí. No es personal.", "Te tembló la mano. Se nota.", "Así se aprende: primero se paga, después se juega.", "Bien. Guardá el orgullo para la próxima.", "Ahí está. Un punto más pa' la familia.", "No querés… mirá que lo sabía.", "Bien hecho, pibe. Con miedo no se canta.", "Anotá uno para el viejo, y seguí."]], "C_sube_el_rival": [["¿Subís? Uhhh qué valiente."], ["Uh, subís. Ahora sí, che.", "Sin miedo no se gana… ni se pierde con dignidad."], ["Subís. Ok."], ["Retruco… mirá vos. ¿Será de verdad?", "Bien. Me gusta cuando no se achican.", "Sin miedo no se gana… ni se pierde con dignidad."]], "C_farol_psicologia": [["Yo… yo tengo algo. Creo."], ["Estoy de farol… o no. ¿Qué hacés?"], ["Farol o no: decidí.", "El que pregunta ya va perdiendo."], ["No te miro las cartas: te miro a vos.", "Si dudás, ya perdiste medio punto.", "Yo juego a lo que vos creés que tengo.", "El que pregunta ya va perdiendo."]], "D_paso_mia": [["Uhhh, pasó la mía… qué suerte.", "¡Pasó la mía! Jajaja.", "¡Pasó la mía! ¿Así se dice?"], ["Jajaja, pasó la mía.", "Uh, pasó la mía. Qué coincidencia, ¿no?", "Pasó la mía, máquina. Mirá qué raro.", "Jaja, la mía paseando. Gracias por las bajas.", "Pasó la mía. No me digas que no lo viste venir.", "Pasó la mía. Gracias por el paseo.", "Pasó la mía. No te enojes con el mazo: enojate con lo que tiraste.", "Pasó. La baja invita.", "Pasó la mía, jaja. Ni me esforcé.", "Uh, mirá: pasó la mía. Qué casualidad, che."], ["Pasó la mía.", "La mía sobró. Seguí.", "Con lo que tiraron, pasaba cualquiera.", "Pasó la mía. Gracias por el paseo.", "Pasó. La baja invita.", "Pasó. Seguí.", "Esa pasaba sola."], ["Pasó la mía, pibe. La mesa a veces es generosa.", "Cuando tiran así, hasta un tres se hace rey.", "Pasó. No es magia: es lo que había en la mesa.", "Pasó la mía. No te enojes con el mazo: enojate con lo que tiraste.", "Pasó. La baja invita.", "Pasó la mía. La carta chica no perdona.", "Pasó, pibe. Tiraste justo lo que yo quería."]], "D_ancho_pasea": [["¡El ancho! Uhhh qué carta grande."], ["El ancho paseando, che. Qué vida fácil.", "Ancho de espada y todos de vacaciones.", "Ancho limpio. Seguí."], ["Ancho. No había con qué.", "Ancho limpio. Seguí.", "El ancho no pide permiso."], ["Cuando sale el ancho así, la mesa ya habló.", "Ancho de basto paseando… como en los viejos tiempos.", "El ancho no pide permiso."]], "D_jugador_tira_baja": [["Esa es chiquita… ¿no tenías otra?", "Esa es re chiquita, jiji."], ["¿Eso tirás? Me estás cargando.", "Una basurita, che.", "Tirás flojo. O faroleás, o estás seco.", "Esa no mata ni una mosca, che."], ["Baja.", "Con esa no me asustás.", "Tirás flojo. O faroleás, o estás seco.", "Puntita. Anotá mentalmente.", "Floja."], ["¿Eso es todo, pibe?", "Una puntita. ¿Guardás lo bueno o no tenés?", "Puntita. Anotá mentalmente.", "Tiraste lo que sobra. Te entiendo."]], "D_jugador_tira_alta": [["Uhhh, qué carta… ¿esa es buena, no?", "¡Uy, qué carta grande!"], ["Uh, mirá el ancho que sacaste, máquina.", "Pesada como collar de sandía esa.", "Ojo con esa que viene acompañada.", "Ancha. Me hiciste pensar.", "Uhh, sacaste la pesada, che."], ["Alta. Ok.", "Ancha. Me hiciste pensar.", "Fuerte."], ["Uh, mirá lo que tenía guardado el señor.", "Pesada esa carta.", "Ojo con esa que viene acompañada.", "Mirá vos, sacaste la artillería.", "Esa la tenías guardada, ¿eh?"]], "D_ia_mata_alta": [["¡La maté! ¿Viste?", "Uhhh, gané esa… creo."], ["¿Y esa ancha? Bueno, yo tenía más ancha.", "Jaja, la maté igual, che.", "Esa pesaba… y igual cayó."], ["Matada.", "No alcanzó la tuya.", "Esa pesaba… y igual cayó.", "Oficio. La alta también se muere."], ["Linda carta… lástima que la mía es más linda.", "La maté. No te enojes con el oficio.", "Oficio. La alta también se muere."]], "D_ia_no_puede_matar": [["Uhhhh… esa no la puedo matar. ¡Me re cagaste!", "¿Esa era buena no? Me ganaste.", "Me la ganaste limpia."], ["Uhhh, esa no la mato. Me re ganaste.", "Me la ganaste limpia."], ["Me ganaste la baza.", "Tuya. Seguimos."], ["Esa no la puedo matar. Bien.", "Tuya. Seguimos."]], "D_parda": [["¿Parda? …parda. ¿Qué hacemos?", "Parda la mejor."], ["¡Parda, che! Ahora sí.", "Parda la mejor.", "Parda. Tirá la que tengas."], ["Parda.", "Parda la mejor.", "Parda. Tirá la que tengas."], ["Parda. Ahora se pone interesante.", "Parda la mejor."]], "D_primera_baza": [["La primera… me da nervio."], ["Arrancamos, máquina.", "Primera. A ver."], ["Primera baza.", "Primera. A ver."], ["Primera. Sin apuro.", "Primera. A ver."]], "D_segunda_tercera": [["¿Va la segunda ya?", "La última… uhhh."], ["Segunda, che. No aflojes.", "La tercera, máquina. Se juega entero."], ["Segunda.", "Última baza."], ["Segunda. Acá se define el carácter.", "Tercera. Todo o el resto."]], "D_7_espada_oro": [["¡El siete! Es de los buenos, ¿no?"], ["El siete, che. Qué pedazo de carta."], ["Siete cargado.", "Ese siete no es decoración."], ["Siete de espada. Eso pesa.", "Siete de oro… de los que ya no se ven tanto.", "Ese siete no es decoración."]], "D_ancho_espada_basto": [["El más grande… ¡ancho!"], ["¡El ancho! Ahí nomás, máquina.", "Cuando cae el ancho, se termina la discusión."], ["Ancho."], ["Ancho de espada. La mesa se calla sola.", "Ancho de basto. Oficio viejo.", "Cuando cae el ancho, se termina la discusión."]], "D_mano_fea_propia_ia": [["Me tocó feo… el mazo es malo.", "Estas cartas no me gustan."], ["Qué mano de mierda me tocó, che… el mazo.", "Basura total. Bueno, se farolea.", "Mala mano. Buena cara.", "El mazo no discrimina: hoy me tocó a mí."], ["Mano floja. Seguí.", "Mala mano. Buena cara.", "El mazo no discrimina: hoy me tocó a mí."], ["El mazo hoy está hijo de puta conmigo.", "Cartas feas. Se juega igual.", "Mala mano. Buena cara."]], "E_queja_mazo_jugador": [["A mí también me tocó feo a veces…", "El mazo es malo con los dos.", "Respirá. Son tres cartas nomás.", "¿Querés que barajemos de nuevo? Ah, no se puede.", "A mí me tocan feas siempre."], ["Jajaja, el mazo no discrimina, campeón.", "A todos nos toca basura de vez en cuando.", "Tranquilo, a mí también me tocó de todo.", "Cartas feas: el truco también se juega con eso.", "Respirá. Son tres cartas nomás.", "Jaja, el mazo te odia hoy, che.", "Dale, con eso también se farolea.", "Uh, te tocó la basura. Mala suerte, máquina."], ["Quejate del mazo, no de mí.", "Pasa. Seguí jugando.", "Cartas feas: el truco también se juega con eso.", "El que se queja de las cartas ya perdió medio punto… pero te entiendo.", "Respirá. Son tres cartas nomás.", "Es lo que hay. Jugá.", "Mala mano. Pasa."], ["Quejate del mazo, no de mí.", "El mazo es hijo de puta con todos por igual.", "A mí también me tocó basura cuarenta años. Seguí.", "El que se queja de las cartas ya perdió medio punto… pero te entiendo.", "Respirá. Son tres cartas nomás.", "Las cartas no se eligen, pibe. Se juegan.", "Llorá un poquito y después tirá.", "El mazo es como el clima: no se discute."]], "E_insulto_dirigido": [["¡Eso no se dice! Le voy a decir a mamá.", "Uhhh, qué feo decir eso.", "¡No digas eso! Es feo.", "¡Malo! No te juego más… bueno, sí.", "Eso es feo. Me pongo triste."], ["Dejá de boquear y jugá, che.", "Si sos malo no es mi culpa.", "Qué picante el nene. Tirá, dale.", "Qué agresivo, che. Calmate y jugá.", "¿Te ardió? Jajaja.", "Llorá en otro lado, máquina."], ["Menos boca y más cartas.", "Eso en el club te cuesta la silla.", "Ok. Jugá.", "No me sumás nada con eso."], ["Ah, cuchalo al pibe. Ya vas a ver cuántos pares son tres botas.", "Prepará que te va a tocar bailar con la más fea.", "Ah, mirá vos… seguí nomás.", "Con insultos no se gana, pibe. Con cartas sí.", "Seguí boqueando, que yo sigo anotando.", "Eso decíselo a tu vieja, que yo estoy jugando."]], "E_chamuyo_charla": [["¿Por qué hablás tanto? Jugá.", "Jiji, hablás mucho.", "¿Me contás un chiste después?"], ["Me gusta la charla, pero las cartas no se tiran solas.", "Sos simpático… para el resultado que vas a tener.", "Dale, contame, pero no aflojes.", "Mirá la mesa, no mires mi cara.", "Jaja, qué chamuyero sos.", "Mucho bla bla, che. Tirá.", "Re charlatán. ¿Y las cartas?"], ["Charlá después. Tirás o cantás.", "Dale, contame, pero no aflojes.", "Ese gesto lo conozco: estás de farol.", "Mirá la mesa, no mires mi cara.", "Ajá. Jugá.", "Después charlamos."], ["Hablá menos y jugá más.", "No me des bola al chamuyo: mirá la mesa.", "Ese gesto lo conozco: estás de farol.", "Mirá la mesa, no mires mi cara.", "Mucho cuento. Las cartas hablan solas.", "Charlá lo que quieras: yo te miro las manos.", "En el bar me decían lo mismo y perdían igual."]], "E_espera_tarda": [["¿Qué tanto pensás? Yo ya quiero tirar.", "Dale, campeón.", "¿Ya? ¿Ya? ¿Ya tirás?", "Me aburro… ¡tirá!"], ["¿Las estás consultando con el abogado?", "Me estás haciendo envejecer acá, che.", "Pensá menos, jugá más.", "Dale, campeón.", "Daaale, che, que me duermo.", "¿Estás jugando o mandando audios?", "Tirá, máquina, que se hace de noche."], ["Dale.", "No es ajedrez.", "Pensá menos, jugá más.", "Si pensás tanto, es que no tenés nada.", "Dale, campeón.", "¿Tirás?", "Te espero."], ["¿Y? Tres cartas nomás, pibe.", "El reloj no para… y yo tampoco.", "Si pensás tanto, es que no tenés nada.", "Dale, campeón.", "Pibe, que se me enfría el mate.", "Cuando yo era joven, esto duraba menos.", "No pienses tanto, que se te nota."]], "E_provocacion_suave": [["Estás raro… ¿estás bien?"], ["Te veo re nervioso, se te nota.", "No te hagas el guapo que todavía no empezó lo bueno.", "Esa cara de misterio no te salva."], ["Estás tenso.", "Esa cara de misterio no te salva."], ["Te veo medio flojito hoy.", "No te hagas el guapo que todavía no empezó lo bueno."]], "E_eco_pasó_la_mia_jugador": [["Sí… pasó la tuya. Qué suerte tuviste.", "Buena. Seguí."], ["Jaja, sí, pasó la tuya. Te la reconozco.", "Buena. Seguí."], ["Pasó. Bien.", "Buena. Seguí."], ["Pasó la tuya, pibe. La mesa te dio una.", "Buena. Seguí."]], "F_acusado_con_razon": [["Ay… me descubriste. Perdón."], ["Jaja, me re agarraste, che.", "Está bien, no canté nada."], ["Ok. Punto tuyo."], ["Bueno, bueno… me agarraste.", "Uh, me viste. Era para ver si estabas despierto.", "Está bien, no canté nada."]], "F_acusa_mal": [["Yo dije la verdad… creo."], ["Nada de mentira, máquina. Anotá.", "No era. Seguí."], ["No era mentira. Punto para mí.", "No era. Seguí."], ["¿Mentira? Escuchá bien, que dije lo que dije.", "No era. Seguí."]], "F_sin_quiero_descubierto": [["Pensé que podía… perdón."], ["Jaja, era para ver si estabas atento.", "El quiero lo tenías vos. Me la comí."], ["Sin el quiero. Punto tuyo."], ["Uh… ¿el quiero era tuyo? Bueno, me agarraste.", "El quiero lo tenías vos. Me la comí."]], "F_risa_tarde": [["Jijiji… ¿me lo quisiste? Jiji…"], ["Jajaja… ¿viste lo que hice? Ya fue, ya lo quisiste.", "Jaja, el quiero era tuyo, campeón. Tarde.", "Ya cagaste: lo quisiste igual."], ["Tarde."], ["Je. El quiero era tuyo, pibe. Ahora ya está.", "Mm… je. Tarde para avivarse.", "Ya cagaste: lo quisiste igual."]], "G_reparto_saludo": [["¡Vamos a jugar!"], ["Dale que arrancamos, máquina.", "A ver qué tenés hoy.", "Mostrá lo que sabés."], ["Dale.", "A ver qué tenés hoy."], ["Repartí nomás, que te espero.", "A ver qué tenés hoy.", "Mostrá lo que sabés."]], "G_gana_mano": [["¡Gané la mano! ¿Viste?", "Una para mí… creo.", "¡Gané! ¡Gané!", "¿Viste que estoy aprendiendo?", "Jiji, esa fue mía."], ["Esa fue mía, capo.", "Re fácil… casi.", "Mano. Seguimos.", "Tomá, máquina. Una más.", "Jaja, esa la gané fácil.", "Anotala, che. Para el crack.", "Ni sudé con esa."], ["Mano mía.", "Anotá.", "Mano. Seguimos.", "Así se hace.", "Bien. La próxima.", "Ok. Esa es mía."], ["Otra para el viejo.", "No es suerte: es oficio.", "Así se hace.", "Una más para la libreta.", "Esto lo vi mil veces, pibe.", "Mano para el viejo. Seguí intentando.", "Así se juega en mi barrio."]], "G_pierde_mano": [["Me ganaste… qué bien jugás.", "Uy, perdí esa.", "Uhh, perdí. ¿Jugamos otra?", "Ay, esa no… bueno."], ["Buena, che. La próxima no.", "Me la ganaste. Ok.", "Bien jugado. Seguimos.", "Hoy te tocó. Mañana no.", "Ufa. Bueno, esa fue tuya.", "Me cagaste esa, che. La próxima no.", "Ok, ok… no te agrandes."], ["Tuya.", "Seguimos.", "Bien jugado. Seguimos.", "Tuya. Siguiente.", "Bien. Anotá.", "Esa no me salió."], ["Bueno, una se pierde.", "Tomá esa, pibe.", "Bien jugado. Seguimos.", "Hoy te tocó. Mañana no.", "Esa se escapó. No te acostumbres.", "Te la dejo. A veces hay que dar para recibir.", "Bien jugada, pibe. Seguimos.", "Una para vos. La partida es larga."]], "G_gana_partida": [["¡Gané el juego! ¿Me enseñás vos también a veces?", "Uhhh gané… qué feliz.", "¡Gané! Le voy a contar al tío."], ["¡Gané, máquina! Revancha cuando quieras.", "Te re gané. Jaja.", "Cerré. Buena partida.", "¡Ganeee! Screenshot y a las historias."], ["Listo. Partida.", "Bien jugado. Gané.", "Cerré. Buena partida.", "Oficio. Hasta la próxima.", "Partida. Buen juego."], ["Partida. Cuando quieras la revancha.", "El mito sigue vivo, pibe.", "Gracias por la lección… que te di yo.", "Oficio. Hasta la próxima.", "Partida. Andá a contarle a tus amigos quién te ganó.", "Ganó el viejo, como siempre."]], "G_pierde_partida": [["Me ganaste… ¿me enseñás cómo hacés?", "Ay, perdí. Pero casi.", "Perdí… pero me divertí mucho."], ["Uh, me ganaste. Revancha ya, che.", "Buena, máquina. Me la debés.", "Buena partida. Otra.", "Tomá el orgullo. Y la próxima mesa.", "Na, me ganaste. Dale la revancha ya."], ["Ganaste. Revancha.", "Buena partida. Otra.", "Partida tuya. Bien."], ["Hoy ganaste. Aprendé y volvé.", "Bien. No llores si un día te toca al revés.", "Buena partida. Otra.", "Tomá el orgullo. Y la próxima mesa.", "Me ganaste. Hoy invitás vos el vermú.", "Bien jugado. Te la ganaste en la mesa."]], "G_mazo_jugador": [["¿Te vas? …está bien."], ["¿Al mazo? Jaja, sabía."], ["Mazo. Ok.", "El mazo también habla."], ["Al mazo. Anotá.", "El mazo también habla."]], "H_paso_mia_variantes_largas": [[], ["Pasó la mía, jaja. Parecía que íbamos a otra cosa.", "Mirá qué raro: pasó la mía. Qué inocente la mesa.", "Pasó la mía. Guardá el discurso para cuando tires algo."], ["Pasó. No había con qué matarla."], ["Pasó la mía. Cuando la mesa tira así, hasta el manco gana la baza.", "La mía pasó, pibe. No es soberbia: es aritmética.", "Pasó la mía. Guardá el discurso para cuando tires algo."]], "H_despues_de_matar_con_poco": [["Gané con poquito… qué raro."], ["Con un tres te gané la ancha. Anotá el milagro.", "A veces alcanza el casi nada."], ["Poco y suficiente.", "A veces alcanza el casi nada."], ["No hace falta el ancho si el otro tira aire."]], "H_despues_de_perder_con_mucho": [["Yo pensé que iba a ganar… y no."], ["Tenía de sobra y igual me la ganaste, la puta."], ["Tenía y no alcanzó. Ok.", "La mesa no siempre premia lo correcto."], ["A veces el oficio también pierde. Seguí.", "La mesa no siempre premia lo correcto."]], "H_silencio_post_canto": [["¿Qué hacés? Decí algo."], ["Dale, no te hagas el misterioso ahora.", "La mesa espera."], ["Decidí.", "La mesa espera."], ["Pensá. Yo ya canté."]], "H_cuando_el_jugador_se_agranda": [["No te pongas malo…"], ["Qué canchero, che. A ver la próxima.", "El que se agranda temprano suele pagar tarde."], ["Bajo perfil. Seguimos."], ["No te agrandes: todavía no terminó.", "El que se agranda temprano suele pagar tarde."]], "H_flor": [["¡Fl-flor! ¿Eso se podía?"], ["¡Flor! Y no es joda.", "Flor. A ver quién discute."], ["Flor.", "Flor. A ver quién discute."], ["Flor. Hace tiempo que no veía una así.", "Flor. De las que ya no hay.", "Flor. A ver quién discute."]], "I_cortas": [["Uhhh.", "¿Sí?", "Dale.", "Ay.", "Seguimos."], ["Jaja.", "Dale.", "Re.", "Anotá, che.", "Seguimos.", "Bien."], ["Ok.", "Dale.", "Anotá.", "Tuya.", "Mía.", "Seguimos.", "Bien."], ["Mirá.", "Anotá.", "Clásico.", "Oficio.", "Seguimos.", "Bien."]], "J_env_29_sensacion": [["Envido… y el juego está re parejo."], ["Envido. Estamos al borde, máquina."], ["Envido. Marcador fino."], ["Envido. Si estás en veintinueve mental, cuidado."]], "J_falta_cierra_partida": [["Falta… ¿y si se termina?"], ["Falta y se acaba, che."], ["Falta. Se puede terminar acá."], ["Falta. Si querés cerrar, cerramos."]], "J_truco_cierra": [["Truco… ¿ganamos con esto?"], ["Truco y a cerrar, máquina."], ["Truco. Cierre posible."], ["Truco. Puede ser la última discusión."]], "K_eco": [["Sí, pasó la tuya. Yo había tirado mal."], ["Sí, pasó. Te felicito, crack.", "Pasó la tuya. No te hagas el eterno.", "Ok, pasó. Seguimos."], ["Pasó. Bien tirada.", "Ok, pasó. Seguimos.", "La baja invita al paseo. Aprendé."], ["Pasó la tuya. La mesa te sonrió, pibe.", "Buen timing. No es lo mismo que buen juego… pero suma.", "La baja invita al paseo. Aprendé."]], "L_mesa": [["No te entiendo… ¿tiro yo?", "Yo todavía estoy aprendiendo, ¿eh?"], ["Estás más perdido que turco en la neblina.", "Estás más perdido que payaso en velorio, che.", "¿Te quedaste sin nafta o sin ideas?", "Ese gesto lo conozco: farol con perfume caro.", "No te me achiques ahora.", "Mirá cómo te tiembla el pulso, maestro."], ["Tirás o cantás. No hay tercera.", "No te me achiques ahora.", "Información tomada."], ["Andá a cantarle a Gardel si no tenés.", "Yo no apuro: vos te apurás solo.", "Ese gesto lo conozco: farol con perfume caro.", "Te vi venir desde el barajar."]], "M_cierre": [["¿Me enseñás esa jugada después?", "Casi casi te gano… la próxima.", "Dale."], ["Yo te dije que sabía jugar.", "Anotá en la libretita, máquina.", "Buena mano. Otra.", "Que hable la mesa.", "Dale."], ["Sin apuro y sin regalo.", "La mesa manda.", "Buena mano. Otra.", "Oficio y paciencia.", "Que hable la mesa.", "Dale."], ["Contá de nuevo, por las dudas.", "El truco no perdona a los apurados.", "No llores: aprendé.", "Oficio y paciencia.", "Que hable la mesa.", "Dale."]], "N_paso_mia_extra": [["¡Pasó la mía! Qué contento.", "Pasó… porque tiraron chiquito, ¿no?"], ["Pasó la mía. No grites: ya gané la baza.", "Jaja pasó. Tiraron aire y yo respiré.", "Pasó la mía, capo. La mesa fue generosa.", "Pasó. Anotá el paseo.", "Pasó. Gracias por las bajas.", "Pasó la mía. La aritmética de la mesa."], ["Pasó la mía. Punto.", "Con eso no se mataba.", "La mía sobró en la mesa.", "Pasó. Gracias por las bajas.", "Pasó. Seguí."], ["Pasó, pibe. Cuando tiran así, hasta el tres manda.", "La mía pasó. No es magia.", "Pasó la mía. Aprendé a no regalar la baza.", "Pasó la mía. La aritmética de la mesa.", "Pasó. Seguí."]], "N_ancho_extra": [["¡El más grande de todos!"], ["Ancho de espada y silencio en la mesa, che.", "El de basto paseando. Qué vida.", "Cuando el ancho camina, el resto mira."], ["Ancho limpio."], ["Ancho de espada. Se acabó el debate.", "Ancho de basto. Como corresponde.", "Cuando el ancho camina, el resto mira."]], "N_env_mas": [["Envido… ¿dijiste envido vos también?", "Yo canto envido. ¿Está bien?"], ["Envido, re corta la espera.", "¡Envido! No me hagas repetir, máquina.", "Envido. Los tantos o el silencio."], ["Envido. Decidí.", "Envido. Mesa limpia.", "Envido. Los tantos o el silencio.", "Envido. Sin teatro."], ["Envido. Y contá despacio, que me gusta escuchar.", "Envido, hijo. Sin apuro y sin cuento.", "Envido. Hace años que lo canto igual.", "Envido. Sin teatro."]], "N_truco_mas": [["Truco… ¡truco!"], ["Truco y que se arme, che.", "¡Truco! ¿Arrugás o no?", "Truco. Plantate."], ["Truco. Ya.", "Truco. Plantate.", "Truco. Oficio."], ["Truco. Escuchá bien.", "Truco, pibe. Con años encima.", "Truco. Oficio."]], "N_achique_mas": [["No querés… yo tampoco a veces."], ["Te me orinaste encima, jaja.", "Arrugaste más rápido que envido con 20.", "El no quiero te delató.", "Pagá. Aprendé."], ["Achique. Anotá.", "Pagá. Aprendé."], ["Se veía venir el no quiero.", "Te leí el miedo desde el canto.", "El no quiero te delató."]], "N_queja_mazo_mas": [["No me gustan estas cartas…"], ["Mano de mierda, sí… del mazo, no mía de jugar.", "Qué porquería de cartas. Bueno, farol.", "El mazo hoy está pesado con los dos."], ["Mala mano. No es excusa.", "El mazo hoy está pesado con los dos.", "Queja al mazo aceptada. Ahora tirás."], ["El mazo no tiene madre, pibe. Seguí.", "Hoy el reparto vino torcido. Se juega igual.", "Queja al mazo aceptada. Ahora tirás."]], "N_espera_mas": [["Daleee…"], ["¿Se te trabó el celu o la cabeza, che?", "Movete."], ["Tiempo.", "Movete.", "La demora también informa."], ["Las cartas no se van a jugar solas.", "Pensá, pero no te quedes dormido.", "La demora también informa."]], "N_fin_mano_mas": [["¡Otra para mí!"], ["Mano para el crack. Yo.", "Bien. Seguimos el marcador."], ["Mía. Siguiente.", "Bien. Seguimos el marcador.", "Punto. Sin fiesta."], ["Mano. Como tiene que ser.", "Otra. El oficio suma.", "Punto. Sin fiesta."]], "N_fin_partida_mas": [["Gané el jueguito… qué feliz estoy."], ["Gané. ¿Viste que sabía, máquina?", "Listo. Buena mesa.", "Cierre. Otra cuando quieras."], ["Partida ganada.", "Cierre. Otra cuando quieras."], ["Cerré. Revancha cuando el orgullo te deje.", "Listo. Buena mesa."]], "N_insulto_dirigido_mas": [["Ahora le digo al tío lo que dijiste.", "Eso es mala palabra. Feo."], ["Boqueá menos y tirás más, pajero.", "Seguila vos, que tu mano es tristísima.", "Menos grito, más juego."], ["Boca afuera. Cartas adentro.", "Menos grito, más juego.", "Eso no te suma un tanto."], ["Cuchalo, cuchalo… después bailás.", "Ya vas a aprender cuántos pares son tres botas.", "Eso no te suma un tanto."]], "N_desconfia_env": [["¿De verdad tenés tantos?"], ["Envido… te veo muy seguro, che. Raro.", "Si fuera verdad no sonreirías tanto.", "Desconfío. Mostrá después."], ["Envido. Dudo.", "Desconfío. Mostrá después."], ["Envido muy prolijo. Me huele a cuento.", "Si fuera verdad no sonreirías tanto."]], "N_quiero_cerca": [["Casi terminamos… quiero."], ["A uno y quiero, máquina. Que se vea."], ["A uno. Quiero.", "Con el marcador así, quiero sí o sí."], ["Estamos a uno: quiero.", "Con el marcador así, quiero sí o sí."]], "N_cartas_especificas_sensacion": [["Tiraste un número chiquito…"], ["Con el tres te hice el paseo, jaja.", "El cuatro no asusta a nadie, che.", "Baja invitada al paseo."], ["Tres limpio.", "Baja invitada al paseo.", "La carta chica a veces es cebo."], ["Un tres bien tirado vale más que un discurso.", "El dos también gana si el otro tira aire.", "La carta chica a veces es cebo."]], "N_post_parda": [["Empatamos la carta… ¿y ahora?"], ["Parda, che. Se pone linda.", "Parda. Sin regalo."], ["Parda. Siguiente.", "Parda. Sin regalo."], ["Parda. Ahora sí se juega de verdad.", "Parda. Sin regalo."]], "N_remontada_mano": [["Casi te alcanzo…"], ["Remontando, máquina. Miedo.", "De a una.", "El marcador se mueve."], ["Recortando.", "El marcador se mueve."], ["Una más cerca, pibe.", "De a una."]], "N_ventaja_afloja": [["Perdí esta… pero voy bien igual, ¿no?"], ["Ok, esa fue tuya. No te agrandes."], ["Perdí la mano. Sigo el partido.", "No se gana de un saque siempre."], ["Una se pierde. Sigo arriba.", "No se gana de un saque siempre."]], "N_chamuyo_mesa": [["Parece que tenés algo bueno…"], ["Para mí no tenés nada y te hacés el canchero.", "Esa sonrisa me huele a que estás hasta las bolas… o vacío.", "Te leo la cara, no las cartas.", "Confianza de más = duda mía."], ["Cara de farol.", "Confianza de más = duda mía."], ["Para mí estás flojo de papeles.", "Para mí venís cargado y te hacés el pobre.", "Te leo la cara, no las cartas."]], "N_vale_cerca": [["Vale cuatro… qué miedo."], ["Vale cuatro y que se acabe el chiste, che."], ["Vale cuatro. Cierre de discusión.", "Vale cuatro. Sin temblor."], ["Vale cuatro. Con el partido así, es a todo.", "Vale cuatro. Sin temblor."]], "N_retruco_cerca": [["Retruco… aunque estamos casi iguales."], ["Retruco a uno, máquina. ¿Te da?", "Retruco. Ahora duele más."], ["Retruco. Marcador fino.", "Retruco. Ahora duele más."], ["Retruco. Estamos apretados y subo igual."]], "N_pasó_la_mia_si_jugador_alto": [["Pasó la tuya… yo tiré mal."], ["Sí, pasó la tuya. Te la banco.", "Pasó. No te hagas eterno con una.", "Ok, pasó. Seguimos el truco."], ["Pasó. Bien.", "Ok, pasó. Seguimos el truco."], ["Pasó la tuya. La mesa te dio el pase.", "Ok, pasó. Seguimos el truco."]], "N_modismos_barrio": [["No te enojes conmigo…"], ["Dale, no te me pongas filosófico ahora.", "Cada tanto soltás una buena. Seguí.", "El que se queja pierde ritmo.", "Hablá menos, tirás más.", "Estás más nervioso que envido con 20."], ["Sin novela.", "Hablá menos, tirás más.", "La mesa no escucha cuentos.", "Información y decisión. Nada más."], ["Buen intento de chamuyo. Ahora jugá.", "Yo jugué con peores y gané igual.", "La mesa no escucha cuentos.", "Guardá el orgullo para la libretita."]], "N_sobrinito_unico": [["¿Ahora tiro yo?", "Se me lengua la traba…", "Eeen… ¿cómo era?", "Mi tío me dijo que cante fuerte.", "¿Gané? ¿Gané de verdad?", "No quiero pelear… pero quiero ganar.", "Uhhh qué difícil.", "¿Me dejás pensar un segundito?"], [], [], []], "N_viejo_unico": [[], [], [], ["Con esto comía la familia los domingos.", "Hace cuarenta años que veo la misma cara de farol.", "No me mires: mirá las cartas, si te animás.", "El mito no se jubila, pibe.", "Anotá. Que no se te olvide.", "Yo no apuro. El apurado se confunde solo.", "Después no digas que no te avisé."]], "N_adolescente_unico": [[], ["Re segurísimo, eh.", "¿Te la bancás o solo hablás, máquina?", "Qué picante te pusiste.", "Me re divierto con esta mesa.", "Anotá, capo. Anotá.", "No me vengas con cara de técnico.", "Esto lo hago hasta dormido… casi."], [], []], "N_finalista_unico": [[], [], ["Sin vueltas.", "Mesa.", "Decisión tomada.", "No aflojo.", "Limpio.", "Siguiente mano.", "Marcador y punto."], []], "N_combo_situaciones_finas": [["Estamos casi iguales y cantás… yo me asusto.", "Pasó la mía… qué suerte que tiraron bajo.", "El mazo es malo… pero vos sos bueno jugando."], ["A uno, envido, y cara de póker… re sospechoso, che.", "Falta a uno. Si no tenés, no cantes de héroe.", "Voy perdiendo y te canto truco. Así se pelea, máquina.", "El ancho de espada paseó como en la costanera.", "Qué cartas de mierda… del mazo, eh, no te estoy puteando a vos."], ["Falta. Cierre posible. Decidí.", "Abajo. Truco. Una a una.", "Pasó. Baja rival. Alta relativa."], ["Estamos a uno, cantás envido y sonreís: o tenés, o faroleás caro.", "Falta envido con el partido así: se termina la charla.", "Truco abajo en el marcador: hambre, no soberbia.", "Pasó la mía. No es el ancho: es lo que había enfrente.", "Ancho de basto paseando. La mesa se hizo chica.", "Si te quejás del mazo, te banco. Si me puteás a mí, no."]], "N_mas_paso_mia_y_burlas_suaves": [["Jajaja pasó la mía.", "¿Viste? ¡Pasó!", "Pasó."], ["Uh, pasó la mía. Mirá qué coincidencia tan inocente.", "Pasó. No te pongas bravo: tiraste vos la invitación.", "Jaja, la mía de paseo. Gracias por el tour.", "Pasó. Sin drama.", "Pasó la mía. La mesa premia lo que hay, no lo que merecés.", "Paseo completo."], ["Pasó. No había respuesta.", "Pasó. Sin drama.", "Pasó.", "Paseo completo."], ["Pasó la mía. Cuando regalan la baza, alguien la junta.", "La mía pasó, pibe. Guardá la bronca para el reparto.", "Pasó la mía. La mesa premia lo que hay, no lo que merecés.", "Paseo completo."]], "N_mas_lineas_cortas_utiles": [["Ok.", "Ya va.", "Dale."], ["Bueno.", "Listo.", "Esa.", "Dale.", "Seguimos."], ["Ya.", "No.", "Sí.", "Dale.", "Seguimos."], ["Bien.", "Eso.", "Ahora.", "Dale.", "Seguimos."]], "N_cierre_volumen": [["Estoy aprendiendo un montón.", "Vamos."], ["Esta mesa me tiene entretenido, che.", "Buena serie de manos.", "Picardía con límite.", "Que diga la mesa.", "Vamos."], ["Menos historia, más decisión.", "Buena serie de manos.", "Oficio silencioso.", "Que diga la mesa.", "Vamos."], ["El truco se aprende perdiendo y se gana callando a tiempo.", "Oficio silencioso.", "Picardía con límite.", "Que diga la mesa.", "Vamos."]]};
+var GR={
+ envido_int:['B_env_canto_general','N_env_mas'],env_alto:['B_env_alto'],env_farol:['B_env_bajo_farol'],env_cerca:['B_env_cerca_marcador','J_env_29_sensacion'],
+ real_int:['B_real'],falta_int:['B_falta'],falta_cerca:['B_falta_cerca','J_falta_cierra_partida'],
+ quiero_env:['B_quiero_envido'],quiero_cerca:['N_quiero_cerca'],no_env:['B_no_envido'],envm:['B_son_buenas_pide_tantos'],
+ desconfia:['B_env_respuesta_desconfiada','N_desconfia_env'],tantos_mentira:['B_tantos_mentira_descubierta'],
+ truco_int:['C_truco','N_truco_mas'],truco_cerca:['C_truco_cerca','J_truco_cierra'],truco_abajo:['C_truco_ia_abajo'],
+ retruco_int:['C_retruco'],retruco_cerca:['N_retruco_cerca'],vale_int:['C_vale'],vale_cerca:['N_vale_cerca'],
+ quiero_truco:['C_quiero_truco'],chic:['C_no_truco_achique','N_achique_mas'],pq:['C_sube_el_rival'],raise_int:['C_farol_psicologia'],
+ alta:['D_jugador_tira_alta'],ancho_carta:['D_ancho_espada_basto'],siete:['D_7_espada_oro'],pb:['D_jugador_tira_baja','N_cartas_especificas_sensacion'],
+ paso_mia:['D_paso_mia','H_paso_mia_variantes_largas','N_paso_mia_extra','N_mas_paso_mia_y_burlas_suaves'],ancho_pasea:['D_ancho_pasea','N_ancho_extra'],
+ mata_alta:['D_ia_mata_alta'],mata_poco:['H_despues_de_matar_con_poco'],no_puede:['D_ia_no_puede_matar'],pierde_mucho:['H_despues_de_perder_con_mucho'],
+ parda:['D_parda','N_post_parda'],propia:['D_mano_fea_propia_ia'],queja:['E_queja_mazo_jugador','N_queja_mazo_mas'],
+ insulto:['E_insulto_dirigido','N_insulto_dirigido_mas'],
+ charla:['E_chamuyo_charla','L_mesa','N_modismos_barrio','N_chamuyo_mesa','M_cierre','N_cierre_volumen','N_sobrinito_unico','N_viejo_unico','N_adolescente_unico','N_finalista_unico'],
+ espera:['E_espera_tarda','N_espera_mas','H_silencio_post_canto'],agranda:['H_cuando_el_jugador_se_agranda','E_provocacion_suave'],
+ eco_paso:['E_eco_pasó_la_mia_jugador','K_eco','N_pasó_la_mia_si_jugador_alto'],
+ win:['G_gana_mano','N_fin_mano_mas'],gana_partida:['G_gana_partida','N_fin_partida_mas'],remonta:['N_remontada_mano'],
+ lose:['G_pierde_mano'],pierde_partida:['G_pierde_partida'],ventaja_afloja:['N_ventaja_afloja'],mazo_jugador:['G_mazo_jugador'],
+ saludo:['G_reparto_saludo'],a_cerca:['A_cerca'],a_arriba:['A_ia_arriba'],a_abajo:['A_ia_abajo'],a_empate:['A_empate_mitad'],flor_int:['H_flor'],
+ acusado:['F_acusado_con_razon'],acusa_mal:['F_acusa_mal'],sin_quiero:['F_sin_quiero_descubierto'],risa:['F_risa_tarde']
+};
+/* respuestas que le contestan a lo que cantaste vos (cuando sube o quiere) */
+B.Y_resp_e_real=[["¿Envido nomás? ¡Yo digo real envido!","Envido… ¡real envido! ¿Está bien así?"],["¿Envido nomás? Yo estoy para un real envido, che.","Envido le dicen… real envido le contesto.","Muy poquito ese envido. Real envido."],["Envido no alcanza. Real envido.","¿Envido? Real envido."],["¿Envido nomás, pibe? Yo estoy para un real envido.","Envido decís vos… real envido digo yo.","Ese envido es muy tímido. Real envido."]];
+B.Y_resp_e_falta=[["¿Envido? ¡Falta envido! Uy, ¿grité mucho?"],["¿Envido? Mirá, yo estaba para la falta. ¡Falta envido!","Envido… jaja, falta envido, máquina."],["¿Envido? Falta envido. Directo."],["¿Envido? Yo ya venía pensando en la falta. Falta envido.","Envido me cantás… y yo te contesto con la falta."]];
+B.Y_resp_r_falta=[["¿Real envido? ¡Yo digo falta envido! ¿Se puede?"],["Siempre real, real, y nunca el falta envido. ¡Falta envido!","¿Real envido? Qué tibio. ¡Falta envido, che!","Real envido, real envido… ¡falta envido y listo!"],["Siempre real y nunca la falta. Falta envido.","Real envido no. Falta envido."],["Siempre real, real, y nunca el falta envido. Falta envido, pibe.","Real envido… qué tímido. Falta envido.","Con el real no me alcanza. Falta envido."]];
+B.Y_quiero_real=[["¿Real envido? Bueno… quiero. Creo."],["Siempre real real y nunca la falta… bueno, quiero.","Real envido, dale. Quiero, máquina."],["Real envido. Quiero."],["Siempre real, real, y nunca la falta… quiero, pibe.","Real envido. Quiero, y contá despacito."]];
+B.Y_resp_retruco=[["¿Truco? ¡Retruco! Me lo enseñó el tío.","¿Truco? Eh… ¡retruco!"],["Y yo estoy para un retruco, me parece.","¿Truco? Justo me agarraste con ganas. ¡Retruco!","Truco me cantás… y yo te digo retruco, che."],["Truco. Retruco.","¿Truco? Retruco, me parece."],["Y yo estoy para un retruco, me parece.","¿Truco me cantás, pibe? Retruco.","Truco decís vos… retruco digo yo."]];
+B.Y_resp_vale=[["¿Retruco? ¡Vale cuatro! ¿Eso es lo último?"],["Y yo estoy para un vale cuatro, me parece.","¿Retruco? Ya que estamos, vale cuatro, che."],["Retruco. Vale cuatro.","¿Retruco? Vale cuatro, me parece."],["Y yo estoy para un vale cuatro, me parece.","¿Retruco, pibe? Ya que estamos, vale cuatro.","Retrucaste… mirá vos. Vale cuatro."]];
+GR.resp_e_real=['Y_resp_e_real'];GR.resp_e_falta=['Y_resp_e_falta'];GR.resp_r_falta=['Y_resp_r_falta'];GR.quiero_real=['Y_quiero_real'];GR.resp_retruco=['Y_resp_retruco'];GR.resp_vale=['Y_resp_vale'];
+/* frases "cosidas" que estaban mezcladas en un solo bloque: van a su situación */
+var COMBO={
+ 'Estamos a uno, cantás envido y sonreís: o tenés, o faroleás caro.':'desconfia','A uno, envido, y cara de póker… re sospechoso, che.':'desconfia','Estamos casi iguales y cantás… yo me asusto.':'desconfia',
+ 'Falta envido con el partido así: se termina la charla.':'falta_cerca','Falta a uno. Si no tenés, no cantes de héroe.':'falta_cerca','Falta. Cierre posible. Decidí.':'falta_cerca',
+ 'Truco abajo en el marcador: hambre, no soberbia.':'truco_abajo','Voy perdiendo y te canto truco. Así se pelea, máquina.':'truco_abajo','Abajo. Truco. Una a una.':'truco_abajo',
+ 'Pasó la mía. No es el ancho: es lo que había enfrente.':'paso_mia','Pasó. Baja rival. Alta relativa.':'paso_mia','Pasó la mía… qué suerte que tiraron bajo.':'paso_mia',
+ 'El ancho de espada paseó como en la costanera.':'ancho_pasea','Ancho de basto paseando. La mesa se hizo chica.':'ancho_pasea',
+ 'Qué cartas de mierda… del mazo, eh, no te estoy puteando a vos.':'propia','Si te quejás del mazo, te banco. Si me puteás a mí, no.':'queja','El mazo es malo… pero vos sos bueno jugando.':'queja'
+};
+(B.N_combo_situaciones_finas||[]).forEach(function(arr,lv){arr.forEach(function(t){var g=COMBO[t];if(!g)return;var c='X_'+g;B[c]=B[c]||[[],[],[],[]];if(B[c][lv].indexOf(t)<0)B[c][lv].push(t);if(GR[g].indexOf(c)<0)GR[g].push(c)})});
+/* en "cartas específicas" algunas hablan de la carta propia, no de la tuya */
+['Un tres bien tirado vale más que un discurso.','El dos también gana si el otro tira aire.','Tres limpio.','Con el tres te hice el paseo, jaja.'].forEach(function(t){var a=B.N_cartas_especificas_sensacion;if(a)a.forEach(function(x){var i=x.indexOf(t);if(i>=0)x.splice(i,1)})});
+
+function lv(){try{return Math.max(0,Math.min(3,DL|0))}catch(e){return 1}}
+function gp(g,L){L=L==null?lv():L;var out=[];(GR[g]||[]).forEach(function(c){var a=B[c]&&B[c][L];if(a)a.forEach(function(t){if(out.indexOf(t)<0)out.push(t)})});return out}
+function uni(a,b){var o=(a||[]).slice();(b||[]).forEach(function(t){if(o.indexOf(t)<0)o.push(t)});return o}
+var TQB=W.TQB={
+  B:B,GR:GR,gp:gp,
+  p:function(g,fb){var f=fb&&fb.length&&Array.isArray(fb[0])?fb[lv()]||fb[1]||[]:fb||[];var a=uni(f,gp(g));return a.length?pickNoRep(a):''}
+};
+
+/* ---------- 1) los pools de siempre se agrandan con el banco ---------- */
+['envido_int','truco_int','retruco_int','vale_int','real_int','falta_int','chic','pq','raise_int','alta','pb','parda','envm','flor_int','win','lose'].forEach(function(k){
+  for(var L=0;L<4;L++){var add=gp(k,L);if(!add.length)continue;TXD[L]=TXD[L]||{};TXD[L][k]=uni(TXD[L][k],add)}
+});
+/* el nene que no puede matar: también del banco */
+try{TXD[0].alta0=uni(TXD[0].alta0,gp('no_puede',0))}catch(e){}
+/* charla y espera ahora son de cada personaje */
+var _tp=W.tp;
+W.tp=function(k){var base=_tp.apply(this,arguments);if((k=='charla'||k=='espera')&&!HS){var b=gp(k);if(b.length)return lv()==3?uni(base,b):uni(b,TXD[lv()]&&TXD[lv()][k]||[])}return base};
+/* insultos y quejas */
+try{for(var L=0;L<4;L++)INS[L]=uni(INS[L],gp('insulto',L))}catch(e){}
+try{if(W.TQ51)for(var L2=0;L2<4;L2++){var q=W.TQ51.QUEJA,pr=W.TQ51.PROPIA;q[L2]=uni(q[L2],gp('queja',L2));pr[L2]=uni(pr[L2],gp('propia',L2))}}catch(e){}
+
+/* ---------- 2) el canto o la respuesta según cómo viene la mano ---------- */
+function fa(){return TG-S.a}function fp(){return TG-S.p}
+function cerca(){return fa()<=3||fp()<=3}
+function ec(){return (G&&G.ec)||[]}
+function es(c,n,s){return c&&c.n==n&&c.s==s}
+var MAZO=-9;
+function sub(k){
+  var c=ec(),last=c[c.length-1],pv=c.length>=2?c[c.length-2]:'';
+  if(k=='envido_int'||k=='real_int'||k=='falta_int'){
+    var rg=last=='R'&&pv=='E'?'resp_e_real':last=='F'&&pv=='R'?'resp_r_falta':last=='F'&&pv=='E'?'resp_e_falta':null;
+    if(rg&&R(.55)){var ra=gp(rg);if(ra.length)return ra}
+  }
+  if(k=='retruco_int'&&R(.45))return gp('resp_retruco');
+  if(k=='vale_int'&&R(.45))return gp('resp_vale');
+  if(k=='quiero_int'&&c.length&&last=='R'&&R(.5))return gp('quiero_real');
+  if(k=='envido_int'){
+    if(last=='R')return uni(TXD[lv()].real_int,gp('real_int'));
+    if(last=='F')return cerca()&&R(.6)?gp('falta_cerca'):uni(TXD[lv()].falta_int,gp('falta_int'));
+    if(cerca()&&R(.5))return gp('env_cerca');
+    var t=0;try{t=ev(G.o.a)}catch(e){}
+    if(t>=27&&R(.35))return gp('env_alto');
+    if(t<=23&&R(.3))return gp('env_farol');
+    return null;
+  }
+  if(k=='falta_int')return cerca()&&R(.5)?gp('falta_cerca'):null;
+  if(k=='truco_int'){if(cerca()&&R(.45))return gp('truco_cerca');if(S.p-S.a>=8&&R(.4))return gp('truco_abajo');return null}
+  if(k=='retruco_int')return cerca()&&R(.45)?gp('retruco_cerca'):null;
+  if(k=='vale_int')return cerca()&&R(.45)?gp('vale_cerca'):null;
+  if(k=='quiero_int'){if(c.length){if(cerca()&&R(.5))return gp('quiero_cerca');return R(.75)?gp('quiero_env'):null}return R(.75)?gp('quiero_truco'):null}
+  if(k=='no_int')return c.length&&R(.75)?gp('no_env'):null;
+  if(k=='win'){if(S.a>=TG)return R(.8)?gp('gana_partida'):null;if(MAZO==HN&&R(.7))return gp('mazo_jugador');if(S.p-S.a>=5&&R(.4))return gp('remonta');return null}
+  if(k=='lose'){if(S.p>=TG)return R(.8)?gp('pierde_partida'):null;if(S.a-S.p>=5&&R(.4))return gp('ventaja_afloja');return null}
+  if(k=='alta'){var x=G&&G.tb&&G.tb.p;if((es(x,1,'espada')||es(x,1,'basto'))&&R(.6))return gp('ancho_carta');if((es(x,7,'espada')||es(x,7,'oro'))&&R(.6))return gp('siete');return null}
+  return null;
+}
+var BASE=W.TQ_SAYK0||W.sayK;
+W.TQ_CTX=function(k,p,ev,pre){
+  try{
+    if(!HS&&G){var a=sub(k);if(a&&a.length){var t=pickNoRep(a);if(t){MD=MDM[String(k).replace('_int','')]||'😏';return DLG.say(t,p,ev)}}}
+  }catch(e){}
+  return BASE.apply(this,arguments);
+};
+if(!W.TQ_SAYK0){var _s=W.sayK;W.sayK=function(){return W.TQ_CTX.apply(this,arguments)}}
+
+/* ---------- 3) cartas en la mesa: pasó la mía, el ancho que pasea, matar o no poder ---------- */
+var _trick=W.trick;
+W.trick=function(){
+  var info=null;
+  try{if(G&&!G.over&&G.tb.p&&G.tb.a)info={p:G.tb.p,a:G.tb.a,seg:G.lead=='p'?'a':'p',n:G.res.length}}catch(e){}
+  var o=_trick.apply(this,arguments);
+  try{
+    if(info&&!HS&&G&&!G.over){
+      var a=pw(info.p),b=pw(info.a),r=a>b?'p':b>a?'a':'t',g=null,pr=0;
+      if(r=='a'){
+        if(b>=13&&R(.45)){g='ancho_pasea'}
+        else if(info.seg=='a'&&a<=4&&b>=7&&R(.4)){g='paso_mia'}
+        else if(info.seg=='a'&&a>=9&&R(.3)){g='mata_alta'}
+        else if(b<=7&&R(.2)){g='mata_poco'}
+      }else if(r=='p'){
+        if(info.seg=='a'&&b>=10&&R(.35)){g='pierde_mucho'}
+        else if(info.seg=='a'&&a>=9&&DL>0&&R(.25)){g='no_puede'}
+      }
+      if(g){var t=TQB.p(g);if(t){MD=r=='a'?'😏':'😬';DLG.say(t,1,'v52_'+g+'_'+HN+'_'+info.n)}}
+    }
+  }catch(e){}
+  return o;
+};
+var _mazo=W.mazo;W.mazo=function(){MAZO=HN;return _mazo.apply(this,arguments)};
+
+/* ---------- 4) al repartir: saludo y comentarios del marcador (cada uno una vez por partida) ---------- */
+var YA={},ULT=-9;
+var _nh=W.nh;
+W.nh=function(){
+  var o=_nh.apply(this,arguments);
+  try{
+    if(HN<=1){YA={};ULT=-9}
+    if(!HS&&G&&!G.over){
+      var g=null;
+      if(HN<=1){if(DL!=3&&R(.5))g='saludo'}
+      else if(HN-ULT>=3&&R(.35)){
+        if(fa()<=2&&fp()<=2&&!YA.c)g='a_cerca';
+        else if(S.a-S.p>=10&&!YA.ar)g='a_arriba';
+        else if(S.p-S.a>=10&&!YA.ab)g='a_abajo';
+        else if(S.a==S.p&&S.a>=TG*.3&&!YA.e)g='a_empate';
+      }
+      if(g){
+        ULT=HN;YA[{a_cerca:'c',a_arriba:'ar',a_abajo:'ab',a_empate:'e',saludo:'s'}[g]]=1;
+        var t=TQB.p(g);if(t)later(function(){if(G&&!G.over&&!DLG.busy())DLG.say(t,1,'v52_'+g+'_'+HN)},g=='saludo'?900:2400);
+      }
+    }
+  }catch(e){}
+  return o;
+};
+
+/* ---------- 5) lo que decís vos: "pasó la mía" y cuando te agrandás ---------- */
+var ECO=/\bpaso la (mia|tuya)\b|\bpaseo\b/;
+var AGR=/\b(te (re )?gane|te estoy ganando|soy (el|un|re) (mejor|crack|capo|groso)|que facil|re facil|te voy a (romper|cagar|bailar|matar)|te rompo|sos (re |muy )?(malo|manco|horrible)|no sabes jugar)\b/;
+var PM={n:0,h:-9};
+var _hear=W.hear;
+W.hear=function(t){
+  try{
+    var tl=norm(t||'');
+    if(ST=='game'&&G&&!HS&&tl&&parseCmd(t).accion=='ninguna'&&(ECO.test(tl)||AGR.test(tl))){
+      var ls=norm(DLG.lastT||'');
+      if(ls&&Date.now()-DLG.last<8000&&(ls.indexOf(tl)>=0||tl.indexOf(ls)>=0))return Promise.resolve();
+      if(tl===lastHeard&&Date.now()-lastHeardT<2500)return Promise.resolve();
+      lastHeard=tl;lastHeardT=Date.now();
+      try{$('vm').textContent='Dijiste: '+t}catch(e){}
+      DLG.newEvent();CHT=0;MD='😏';
+      /* "pasó la mía" varias veces seguidas: el rival se lo hace notar */
+      if(/\bpaso la mia\b/.test(tl)){PM.n=HN-PM.h<=2?PM.n+1:1;PM.h=HN;if(PM.n>=3&&DL>0){PM.n=0;MD='😒';DLG.say('Uhhh, cancherito salió el nene.',1,'v52_canch_'+Date.now());return Promise.resolve()}}
+      DLG.say(TQB.p(ECO.test(tl)?'eco_paso':'agranda'),1,'v52_dice_'+Date.now());
+      return Promise.resolve();
+    }
+  }catch(e){}
+  return _hear.apply(this,arguments);
+};
+
+/* ---------- 6) cuando cantás envido, a veces desconfía en voz alta antes de contestar ---------- */
+var DESC=-9;
+var _are=W.aiRespE;
+W.aiRespE=function(){
+  try{if(!HS&&G&&G.pend&&G.pend.k=='e'&&G.pend.by=='p'&&HN-DESC>=3&&R(.22)){DESC=HN;var t=TQB.p('desconfia');if(t){MD='🧐';DLG.say(t,1,'v52_desc_'+HN)}}}catch(e){}
+  return _are.apply(this,arguments);
+};
+})();
+</script>
+<script id="v54-oido-js">
+/* ===== v54: que entienda mejor lo que le cantás =====
+   1) Arregla palabras que el celu entiende mal ("en vivo", "rial", "y al envido", "dale cuatro"…).
+   2) En el oído propio del juego (Chrome en iPhone): junta "real" + "envido" si vienen cortados,
+      y si lo que dijiste fue largo no lo confunde con el canto corto (ver VE.palabra). */
+(function(){
+'use strict';
+var W=window;
+var _fix=W.fixVoz;
+var ARR=[
+ [/\b(?:en|em|in|im|ben|ven|an)\s*[vb]\s*i\s*[vb]\s*[oó]s?\b/g,'envido'],          // "en vivo", "en bibo"
+ [/\b(?:en\s*vi|envi)\s*(?:do|du|to|o)\b/g,'envido'],
+ [/\b(?:rial|reall?|reá?l|rea|re\s+al|rey\s+al|y\s+al|real\s+y|reales)\s+(?=envido|en\s*[vb]i)/g,'real '],
+ [/\brealenvido\b/g,'real envido'],
+ [/\b(?:falto|faltan|alta|la\s+falta|falta\s+de)\s+(?=envido|en\s*[vb]i)/g,'falta '],
+ [/\b(?:rey|re|ret)\s*tru\s*(?:co|ko|cou)\b/g,'retruco'],[/\bretrucó\b/g,'retruco'],
+ [/\b(?:dale|bale|valle|vale\s+de|vales?)\s+(?:cuatro|4|quatro)\b/g,'vale cuatro'],
+ [/\b(?:kiero|quero|quiro|guiero)\b/g,'quiero'],
+ [/\btrucoo+\b/g,'truco'],[/\bel truco y\b/g,'truco y']
+];
+W.fixVoz=function(t){t=String(t||'');for(var i=0;i<ARR.length;i++)t=t.replace(ARR[i][0],ARR[i][1]);return _fix(t)};
+function arregla(t){t=norm(String(t||'')).replace(/[.,;:!?¡¿"'()]/g,' ').replace(/\s+/g,' ').trim();for(var i=0;i<ARR.length;i++)t=t.replace(ARR[i][0],ARR[i][1]);return t}
+/* el intérprete fonético del juego también recibe la frase ya corregida */
+if(W.tqEntiende){var _te=W.tqEntiende;W.tqEntiende=function(t){var a=arregla(t),u=null;try{u=_te(a)}catch(e){}if(!u&&a!==t)try{u=_te(t)}catch(e){}return u}}
+
+})();
+</script>
+<script id="v55-whisper-js">
+/* ===== v55: Oído con IA (beta) — Whisper corriendo dentro del celu =====
+   Se activa en Configuración > Hablar y escuchar. La primera vez baja el modelo (unos 40 MB) y queda guardado
+   en el navegador: el juego no pesa más. Después anda sin internet y gratis.
+   El micrófono corta cada cosa que decís (VE); Whisper la pasa a texto y el intérprete del juego decide el canto. */
+(function(){
+'use strict';
+var W=window,D=document;
+var LIB='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js';
+var MODELO='Xenova/whisper-tiny';
+var asr=null,cargando=null,pct=0,err='',ocupado=false,cola=null;
+function lsg(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}}
+function lss(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+var ON=!!lsg('tq_wh',0);
+function vm(t){var e=D.getElementById('vm');if(e)e.textContent=t}
+function repinta(){try{if(ST!='game')render()}catch(e){}}
+
+function cargar(){
+  if(asr)return Promise.resolve(asr);
+  if(cargando)return cargando;
+  err='';pct=0;
+  var vistos={};
+  cargando=import(LIB).then(function(T){
+    try{T.env.allowLocalModels=false;T.env.useBrowserCache=true}catch(e){}
+    return T.pipeline('automatic-speech-recognition',MODELO,{dtype:'q8',device:'wasm',progress_callback:function(p){
+      if(p&&p.file&&p.total){vistos[p.file]=[p.loaded||0,p.total];var a=0,b=0;for(var k in vistos){a+=vistos[k][0];b+=vistos[k][1]}pct=b?Math.round(a*100/b):0;
+        var t='Bajando el oído con IA… '+pct+'%';vm(t);var s=D.getElementById('tqwh-est');if(s)s.textContent=t}
+    }});
+  }).then(function(p){asr=p;pct=100;var s=D.getElementById('tqwh-est');if(s)s.textContent='Listo. Ya entiende frases enteras.';vm('Oído con IA listo. Cantá cuando quieras.');repinta();return p})
+  .catch(function(e){cargando=null;err=(e&&e.message)||'error';vm('No pude bajar el oído con IA. Sigo con el oído común.');repinta();throw e});
+  return cargando;
+}
+
+/* el celu graba a 44 o 48 kHz; Whisper quiere 16 kHz */
+function a16(y,sr){
+  if(sr===16000)return y;
+  var r=sr/16000,n=Math.floor(y.length/r),o=new Float32Array(n);
+  for(var i=0;i<n;i++){var x=i*r,j=Math.floor(x),f=x-j;o[i]=(y[j]||0)*(1-f)+(y[j+1]||0)*f}
+  return o;
+}
+/* frases que Whisper inventa cuando escucha ruido */
+var TRUCHO=/(gracias por ver|suscrib|subt[ií]tulo|amara\.org|m[uú]sica|^\W*$|^\s*(gracias|chau|hola)[\s.!]*$|www\.|\.com)/i;
+
+function pasar(y,sr){
+  if(ocupado){cola={y:y,sr:sr};return}
+  ocupado=true;vm('🎧 Escuchando con IA…');
+  var t0=Date.now();
+  asr(a16(y,sr),{language:'spanish',task:'transcribe'}).then(function(r){
+    var t=String(r&&r.text||'').trim();
+    if(!t||TRUCHO.test(t)){vm('No te entendí, decilo de nuevo.');return}
+    if(ST=='game'&&G&&typeof tqOye=='function'){tqOye([t])}
+  }).catch(function(){vm('El oído con IA se trabó. Probá de nuevo.')}).then(function(){
+    ocupado=false;if(cola){var c=cola;cola=null;pasar(c.y,c.sr)}
+  });
+}
+
+W.TQWH={
+  on:function(){return ON},
+  ready:function(){return ON&&!!asr},
+  /* lo llama el oído del juego con cada cosa que dijiste; devuelve true si se encarga Whisper */
+  oye:function(y,sr){if(!ON)return false;if(!asr){cargar().catch(function(){});return false}pasar(y,sr);return true},
+  estado:function(){return !ON?'Apagado. Si lo prendés, baja una sola vez unos 40 MB y queda guardado en el navegador. El juego no pesa más.':asr?'Listo. Ya entiende frases enteras.':err?'No se pudo bajar. Probá con wifi y volvé a prenderlo.':cargando?'Bajando el oído con IA… '+pct+'%':'Se baja cuando abras el micrófono.'}
+};
+W.tqSwWh=function(){
+  ON=!ON;lss('tq_wh',ON?1:0);
+  if(ON)cargar().catch(function(){});
+  try{if(CONT&&ST=='game'){var vv=W.TQVE;try{SR&&SR.abort&&SR.abort()}catch(e){}if(vv)vv.stop();LIS=false;W.startSR()}}catch(e){}
+  repinta();
+};
+/* si estaba prendido, se va bajando apenas se abre el juego (sin apurar la carga) */
+if(ON)setTimeout(function(){cargar().catch(function(){})},4000);
 })();
 </script>
 </body></html>
