@@ -3332,7 +3332,7 @@ body:has(.cf){background:#1a0f08!important}
       ${INFO?'<div class="cf-info">Truquito v40 · truco argentino con mazo español de 40 cartas. Los cambios se guardan solos en este dispositivo.</div>':''}
       ${tqImp()}
       <div style="height:16px"></div>
-      <div class="cf-two">${sec('Puntos (próx. partida)',seg(b('CFG.t=15','A 15',CFG.t==15)+b('CFG.t=30','A 30',CFG.t!=15)))}${sec('Flor',seg(b('CFG.f=0','Sin flor',!CFG.f)+b('CFG.f=1','Con flor',CFG.f)))}${sec('Mentiras',seg(b('CFG.mt=1','Con mentiras',CFG.mt!==0)+b('CFG.mt=0','Sin mentiras',CFG.mt===0)))}</div>
+      <div class="cf-two">${sec('Puntos (próx. partida)',seg(b('CFG.t=15','A 15',CFG.t==15)+b('CFG.t=30','A 30',CFG.t!=15)))}${sec('Flor',seg(b('CFG.f=0','Sin flor',!CFG.f)+b('CFG.f=1','Con flor',CFG.f)))}${sec('Mentiras',seg(b('CFG.mt=1','Con mentiras',CFG.mt===1)+b('CFG.mt=0','Sin mentiras',CFG.mt!==1)))}</div>
       <div style="height:14px"></div>
       ${sec('Sonido',`<div class="cf-audio" style="grid-template-columns:1fr"><div class="cf-knobs">${kn('vg','Sonido general')}${kn('vv','Voces')}${kn('vf','Efectos de sonido')}${kn('vm','Música')}</div><div class="cf-vm"><small>Voz de la máquina</small>${seg('<button class="cf-b" onclick="nv()">🔊 Cambiar voz</button><button class="cf-b" onclick="nt()">🎚️ Cambiar tono</button>')}<small id="om"></small></div></div>`)}
       <div style="height:14px"></div>
@@ -6128,7 +6128,7 @@ W.optsUI=function(){
     /* 1 · partida */
     +sec('Partida','<div class="cf-two">'
         +sec('Puntos',seg(b('CFG.t=15','A 15',CFG.t==15)+b('CFG.t=30','A 30',CFG.t!=15)))
-        +sec('Flor',seg(b('CFG.f=0','Sin flor',!CFG.f)+b('CFG.f=1','Con flor',CFG.f)))+sec('Mentiras',seg(b('CFG.mt=1','Con mentiras',CFG.mt!==0)+b('CFG.mt=0','Sin mentiras',CFG.mt===0)))
+        +sec('Flor',seg(b('CFG.f=0','Sin flor',!CFG.f)+b('CFG.f=1','Con flor',CFG.f)))+sec('Mentiras',seg(b('CFG.mt=1','Con mentiras',CFG.mt===1)+b('CFG.mt=0','Sin mentiras',CFG.mt!==1)))
       +'</div><div class="cf-did">'+sec('Modo didáctico',seg(b('CFG.did=0','No',!CFG.did)+b('CFG.did=1','Sí',CFG.did)))+'</div>')
     +'<div style="height:14px"></div>'
     /* 2 · mesa y cartas */
@@ -6520,10 +6520,10 @@ marca();
 (function(){
 'use strict';
 var W=window;
-function on(){try{return CFG.mt!==0}catch(e){return true}}
-try{if(CFG.mt==null)CFG.mt=1}catch(e){}
+function on(){try{return CFG.mt===1}catch(e){return false}}
+try{if(!localStorage.getItem('tq_mt_v2')){CFG.mt=0;localStorage.setItem('tq_mt_v2','1');try{localStorage.setItem('tcfg',JSON.stringify(CFG))}catch(_){}}else if(CFG.mt==null)CFG.mt=0}catch(e){}
 var LAST=-9,NEXT=null;
-function puede(){return on()&&!HS&&typeof DL!=='undefined'&&HN-LAST>=3}
+function puede(){return on()&&!HS&&typeof DL!=='undefined'&&HN-LAST>=6&&HN-(window.TQMT||-99)>=6}
 function prob(a){return a[Math.max(0,Math.min(3,DL|0))]}
 var FR={
   t:[['¡Returco! Jijiji…','¡Returco! …jiji.'],['¡Returco!','Returco, y no me mires así.','¡Te canto returco, campeón!'],['¡Returco, mi amigo!','Returco. ¿Qué hacés?'],['Returco.','Returco, pibe. Pensalo bien.']],
@@ -6535,10 +6535,12 @@ var _ban=W.ban;W.ban=function(t,c,w){if(NEXT&&NEXT.ban){t=NEXT.ban;c=NEXT.cls||c
 var _lg=W.lg;W.lg=function(t,k){if(NEXT&&NEXT.lg)t=String(t).replace(NEXT.lg[0],NEXT.lg[1]);t=String(t).replace(/ -1\b/g,' son buenas');return _lg.call(this,t,k)};
 function mudo(fn){var a=W.sayK,b=W.verso;W.sayK=function(){return false};W.verso=function(){return false};try{return fn()}finally{W.sayK=a;W.verso=b}}
 /* canto trucho: truco que en realidad es retruco */
+var FK=['','','Trucho','Returco','Vale cuarto'];
 function truchoT(w){
-  var old=G.pts;G.pts=2;NEXT={ban:'RETURCO!',cls:'t2',lg:[/retruco/i,'returco']};
-  try{mudo(function(){_callT(w,'__mt')})}finally{NEXT=null;if(G&&G.pts===2&&G.pend&&G.pend.k==='t')G.pts=old;else if(G&&G.pts===2&&!G.pend)G.pts=old}
-  if(G&&G.pend&&G.pend.k==='t'&&G.pend.v===3)G.pend.lie={fake:'Returco',real:'Retruco'};
+  var v=G.pts+1;if(v>4)return;
+  NEXT={ban:FK[v].toUpperCase()+'!',cls:'t'+v,lg:[new RegExp(TN[v],'i'),FK[v].toLowerCase()]};
+  try{mudo(function(){_callT(w,'__mt')})}finally{NEXT=null}
+  if(G&&G.pend&&G.pend.k==='t'&&G.pend.by===w&&G.pend.v===v)G.pend.lie={fake:FK[v],real:TN[v]};
 }
 /* envido trucho: "falta en vivo" que en realidad es falta envido */
 function truchoE(w){
@@ -6549,8 +6551,8 @@ function truchoE(w){
 var _callT=W.callT;
 W.callT=function(w,key){
   try{
-    if(w==='a'&&G&&!G.over&&G.pts===1&&!G.pend&&puede()&&R(prob([.05,.09,.12,.16]))){
-      LAST=HN;truchoT('a');dice(pick(FR.t[DL|0]),'mt_t_'+HN);render();return;
+    if(w==='a'&&G&&!G.over&&G.pts<4&&!G.pend&&G.lc!=='a'&&puede()&&R(prob([.03,.05,.07,.09]))){
+      LAST=HN;window.TQMT=HN;truchoT('a');dice(pick(FR.t[DL|0]).replace(/returco/ig,FK[G.pend&&G.pend.v||3]),'mt_t_'+HN);render();return;
     }
   }catch(e){}
   return _callT.apply(this,arguments);
@@ -6558,8 +6560,8 @@ W.callT=function(w,key){
 var _callE=W.callE;
 W.callE=function(w,t){
   try{
-    if(w==='a'&&G&&!G.over&&(t||'E')==='E'&&!(G.ec&&G.ec.length)&&!G.env&&puede()&&R(prob([.05,.09,.12,.16]))){
-      LAST=HN;truchoE('a');dice(pick(FR.e[DL|0]),'mt_e_'+HN);render();return;
+    if(w==='a'&&G&&!G.over&&(t||'E')==='E'&&!(G.ec&&G.ec.length)&&!G.env&&puede()&&R(prob([.03,.05,.07,.09]))){
+      LAST=HN;window.TQMT=HN;truchoE('a');dice(pick(FR.e[DL|0]),'mt_e_'+HN);render();return;
     }
   }catch(e){}
   return _callE.apply(this,arguments);
@@ -6567,7 +6569,7 @@ W.callE=function(w,t){
 /* el jugador canta trucho a propósito */
 W.tqTrucho=function(k){
   if(!G||G.over||!on())return;
-  if(k==='t'){if(G.pts!==1||G.pend)return;truchoT('p')}
+  if(k==='t'){if(G.pend||G.pts>=4||G.lc==='p'||G.turn!=='p')return;truchoT('p')}
   else{if(G.pend||G.env||(G.ec&&G.ec.length))return;truchoE('p')}
 };
 /* ---------- ¡Mentira! ---------- */
@@ -6577,12 +6579,12 @@ function acusa(by){
   p.acc=1;var caller=p.by;
   if(p.lie){
     S[by]+=1;
-    if(p.k==='t')p.v=2;else{p.chain[p.chain.length-1]='E';if(G.ec&&G.ec.length)G.ec[G.ec.length-1]='E'}
+    if(p.k==='t'){G.pend=null;var _t=G.turn;setTimeout(function(){if(!G||G.over||G.pend)return;if(_t==='a'&&!HS)later(function(){aiTurn()},900);else try{startIdleTimer()}catch(e){}},50)}else{p.chain[p.chain.length-1]='E';if(G.ec&&G.ec.length)G.ec[G.ec.length-1]='E'}
     var real=p.lie.real,fake=p.lie.fake;delete p.lie;
     _ban('¡MENTIRA!<br><small>'+fake+' no existe</small>','pen',by);
-    lg('🤥 '+(HS?who(caller)+' cantó':caller==='p'?'Cantaste':'La IA cantó')+' '+fake.toLowerCase()+' (era '+real.toLowerCase()+'): +1 para '+who(by)+'. Queda '+(p.k==='t'?'truco':'envido')+'.');
+    lg('🤥 '+(HS?who(caller)+' cantó':caller==='p'?'Cantaste':'La IA cantó')+' '+fake.toLowerCase()+' (era '+real.toLowerCase()+'): +1 para '+who(by)+(p.k==='t'?'. El canto no vale: la mano sigue valiendo '+G.pts+'.':'. Queda envido.'));
     if(!HS&&by==='p')try{dispatchEvent(new CustomEvent('tq-logro',{detail:'cazador'}))}catch(e){}
-    if(!HS){if(caller==='a')dice(pick(['Bueno, bueno… me agarraste.','Uh, ¡me viste! Era para ver si estabas despierto.','Está bien, era truco nomás.']));else dice(pick(['¡Trucho! A mí no me la vas a hacer.','Returco… ¿me viste cara de nuevo?','Jaja, te agarré. Eso no existe.']))}
+    if(!HS){if(caller==='a')dice(pick(['Bueno, bueno… me agarraste.','Uh, ¡me viste! Era para ver si estabas despierto.','Está bien, no canté nada.']));else dice(pick(['¡Trucho! A mí no me la vas a hacer.',fake+'… ¿me viste cara de nuevo?','Jaja, te agarré. Eso no existe.']))}
   }else{
     S[caller]+=1;
     _ban('¡NO ERA MENTIRA!','t2',caller);
@@ -6604,8 +6606,7 @@ var _aE=W.aiRespE;W.aiRespE=function(){var a=arguments,s=this;if(aiAcusa(functio
 /* lo que se lee en pantalla dice lo que cantó, no lo que vale */
 function disfraza(s){
   var p=G&&G.pend;if(!p||!p.lie||p.by!=='a')return s;
-  s=String(s).replace(new RegExp(p.lie.real,'ig'),p.lie.fake);
-  if(p.k==='t')s=s.replace(/>Vale cuatro<\/button>/,'>Retruco</button>');
+  s=String(s).replace(new RegExp('(^|[^A-Za-zÁÉÍÓÚáéíóúñ])'+p.lie.real+'(?![A-Za-zÁÉÍÓÚáéíóúñ])','ig'),'$1'+p.lie.fake);
   return s;
 }
 var _hint=W.hint;W.hint=function(){try{if(G&&G._dc)return 'Envido querido: se dicen los tantos.';if(G&&G.over&&G._tt&&!G._tt.done)return '¿Se piden los tantos?'}catch(e){}return disfraza(_hint.apply(this,arguments))};
@@ -6634,7 +6635,7 @@ function sigue(){
 }
 function decideIA(){
   var o=G._dc,real=_ev(G.o.a),otro=o.d.p,v=real;
-  var miente=R(prob([.04,.1,.16,.26]));
+  var miente=puede()&&R(prob([.03,.06,.09,.12]));if(miente){LAST=HN;window.TQMT=HN}
   if(otro===undefined){if(miente&&real<28)v=Math.min(33,28+Math.floor(Math.random()*5))}
   else if(otro>=0&&real<otro||(otro>=0&&real===otro&&G.mano!=='a')){
     if(miente&&otro<33)v=Math.min(33,otro+1+Math.floor(Math.random()*2));else v=-1;
@@ -6739,7 +6740,7 @@ W.acts=function(){
       o=disfraza(o);
       if(!q.acc)o=o.replace('<button class="p" onclick="rq()">','<button class="tq-mt w2" onclick="tqMentira()">🤥 ¡Mentira!</button><button class="p" onclick="rq()">');
     }
-    if(!q&&G.pts===1&&!G.over)o=o.replace(/(<button onclick="callT\('p'\)">Truco<\/button>)/,'$1<button class="tq-tr" onclick="tqTrucho(\'t\')">Returco</button>');
+    if(!q&&G.pts<4&&!G.over)o=o.replace(/(<button onclick="callT\('p'\)">[^<]*<\/button>)/,'$1<button class="tq-tr" onclick="tqTrucho(\'t\')">'+FK[G.pts+1]+'</button>');
     if(!q&&!G.env&&!(G.ec&&G.ec.length)&&!G.over)o=o.replace(/(<div class="sub">[\s\S]*?)(<\/div>\s*)$/,'$1<button class="tq-tr" onclick="ENVO=0;tqTrucho(\'e\')">Falta en vivo</button>$2');
   }catch(e){try{console.warn('mentiras',e)}catch(_){}}
   return o;
@@ -6948,7 +6949,7 @@ try{agrega()}catch(e){}
 (function(){
 'use strict';
 var W=window;
-function on(){try{return CFG.mt!==0}catch(e){return true}}
+function on(){try{return CFG.mt===1}catch(e){return false}}
 function lvl(a){try{return a[Math.max(0,Math.min(3,DL|0))]}catch(e){return a[1]}}
 function dice(t,k){try{DLG.say(t,0,k||('mq_'+Date.now()),true)}catch(e){}}
 function vsIA(){try{return !HS}catch(e){return true}}
@@ -6966,7 +6967,7 @@ function cazada(by){
     dice(pick(['Uh… ¿el quiero era tuyo? Bueno, me agarraste.','Jaja, era para ver si estabas atento.','Está bien, está bien: el quiero lo tenías vos.']),'mq_c_'+HN);
     try{dispatchEvent(new CustomEvent('tq-logro',{detail:'cazador'}))}catch(e){}
   }else{
-    dice(pick(['¡Epa! Si yo te quise, el que sube soy yo. ¿Me viste cara de nuevo?','¿'+canto+' vos? El quiero es mío, pibe. Punto para mí.','Nono, ¡mentiroso! El quiero lo tengo yo.']),'mq_a_'+HN);
+    var _vz=(W.tqMentirosoDe?W.tqMentirosoDe():0)>=3;dice(pick(_vz?['Otra vez con lo mismo… ya te tengo junado, mentiroso.','A vos ya te conozco. El quiero es mío.','¿De nuevo? Ya sé cómo jugás, pibe.']:['¡Epa! Si yo te quise, el que sube soy yo. ¿Me viste cara de nuevo?','¿'+canto+' vos? El quiero es mío, pibe. Punto para mí.','Nono, ¡mentiroso! El quiero lo tengo yo.']),'mq_a_'+HN);
   }
   if(S.p>=TG||S.a>=TG){G.over=true;G.sv=null;try{stopIdleTimer()}catch(e){}render();return}
   render();
@@ -6986,7 +6987,7 @@ W.aiRespT=function(){
   var p=G&&G.pend,a=arguments,s=this;
   if(p&&p.lq&&p.by==='p'&&p.k==='t'&&!p.acc&&vsIA()){
     p.acc=1;                                           /* que no la vuelva a revisar el ¡Mentira! viejo */
-    if(R(lvl([.15,.35,.55,.8]))){
+    if(R(Math.min(.95,lvl([.15,.35,.55,.8])+(W.tqDesconfia?W.tqDesconfia():0)))){
       THK=1;render();
       later(function(){THK=0;if(G&&G.pend===p)cazada('a')},800+Math.random()*900);
       return;
@@ -7001,8 +7002,8 @@ W.aiTurn=function(){
   try{
     if(on()&&vsIA()&&G&&G.turn==='a'&&!THK&&!G._mqa&&sinQuiero('a')){
       G._mqa=1;                                        /* una sola chance por mano */
-      if(R(lvl([.12,.18,.24,.3]))){
-        callT('a');
+      if(HN-(W.TQMT||-99)>=6&&R(lvl([.08,.1,.12,.14]))){
+        W.TQMT=HN;callT('a');
         if(G&&G.pend&&G.pend.k==='t'&&G.pend.by==='a')G.pend.lq={canto:TN[G.pend.v]};
         render();return;
       }
@@ -7054,6 +7055,160 @@ W.render=function(){
       b.className='tq-mt-mesa';b.type='button';b.textContent='🤥 ¡Mentira!';
       b.onclick=function(e){e.stopPropagation();tqMentira()};
       t.appendChild(b);
+    }
+  }catch(e){}
+  return r;
+};
+})();
+</script>
+<script id="v48-mentira-memoria-js">
+/* ===== v48: el rival se ríe tarde, se acuerda de tus mentiras y al final te dice cuántas te tiró ===== */
+(function(){
+'use strict';
+var W=window;
+function on(){try{return CFG.mt===1}catch(e){return false}}
+function vsIA(){try{return !HS}catch(e){return true}}
+function dice(t,k){try{DLG.say(t,0,k||('mm_'+Date.now()),true)}catch(e){}}
+function lv(){try{return Math.max(0,Math.min(3,DL|0))}catch(e){return 1}}
+/* ---------- memoria de cómo jugás (queda guardada en el celu, una por personaje) ---------- */
+function mem(){try{var m=JSON.parse(localStorage.getItem('tq_mem')||'null');if(m&&m.m&&m.m.length===4)return m}catch(e){}return {m:[0,0,0,0],c:[0,0,0,0]}}
+function memSet(m){try{localStorage.setItem('tq_mem',JSON.stringify(m))}catch(e){}}
+function anota(){if(!vsIA())return;var m=mem(),i=lv();m.m[i]++;memSet(m)}
+/* cuánto más desconfía: hasta +25% si le mentiste mucho */
+W.tqDesconfia=function(){var m=mem(),i=lv();return Math.min(.25,m.m[i]*.025)};
+W.tqMentirosoDe=function(){return mem().m[lv()]};
+/* ---------- contador de la partida: mentiras del rival y cuántas agarraste ---------- */
+var C={r:0,a:0};
+var _nh=W.nh;W.nh=function(){try{if(S.p===0&&S.a===0)C={r:0,a:0}}catch(e){}return _nh.apply(this,arguments)};
+function rival(){C.r++}
+/* mentiras del rival: cantos truchos y subir sin el quiero */
+var _cT=W.callT;
+W.callT=function(w){
+  var antes=G&&G.pend;var r=_cT.apply(this,arguments);
+  try{var p=G&&G.pend;if(w==='a'&&p&&p!==antes&&p.by==='a'&&(p.lie||p.lq)&&!p._cnt){p._cnt=1;rival()}}catch(e){}
+  return r;
+};
+var _cE=W.callE;
+W.callE=function(w){
+  var antes=G&&G.pend;var r=_cE.apply(this,arguments);
+  try{var p=G&&G.pend;if(w==='a'&&p&&p!==antes&&p.by==='a'&&p.lie&&!p._cnt){p._cnt=1;rival()}}catch(e){}
+  return r;
+};
+/* el aT de v47 setea lq después de callT: lo cuento acá cuando aparece */
+var _r=W.render;
+W.render=function(){
+  try{
+    var p=G&&G.pend;if(p&&p.by==='a'&&p.lq&&!p._cnt){p._cnt=1;rival()}
+    var t=G&&G._tt;if(t&&!t._cnt){t._cnt=1;if(t.mintio&&(HS?false:t.win==='a'))rival()}
+  }catch(e){}
+  return _r.apply(this,arguments);
+};
+var _tM=W.tqMentira;
+W.tqMentira=function(){
+  try{var p=G&&G.pend;if(p&&p.by==='a'&&!p.acc&&(p.lie||p.lq))C.a++}catch(e){}
+  return _tM.apply(this,arguments);
+};
+var _pide=W.tqPide;
+W.tqPide=function(si){
+  try{var t=G&&G._tt;if(si&&t&&!t.done&&t.mintio&&!HS&&t.win==='a')C.a++}catch(e){}
+  return _pide.apply(this,arguments);
+};
+/* ---------- tus mentiras quedan en su memoria ---------- */
+var _sq=W.tqSinQuiero;W.tqSinQuiero=function(){var a=G&&G.pend;var r=_sq.apply(this,arguments);try{if(G&&G.pend&&G.pend!==a&&G.pend.lq)anota()}catch(e){}return r};
+var _tr=W.tqTrucho;W.tqTrucho=function(){var a=G&&G.pend;var r=_tr.apply(this,arguments);try{if(G&&G.pend&&G.pend!==a&&G.pend.lie)anota()}catch(e){}return r};
+var _dc=W.tqDecir;W.tqDecir=function(v){try{if(v>=0&&v>ev(G.o.p))anota()}catch(e){}return _dc.apply(this,arguments)};
+/* ---------- se ríe tarde: te subió sin el quiero, le dijiste quiero y ya fue ---------- */
+var _rT=W.resT;
+W.resT=function(w,r){
+  var p=G&&G.pend,ria=false;
+  try{ria=!!(p&&p.lq&&p.by==='a'&&w==='p'&&r==='q'&&vsIA())}catch(e){}
+  var o=_rT.apply(this,arguments);
+  if(ria){
+    var risa=[['¡Jijiji! ¿Me lo quisiste? Jiji…','Jiji, ya está, ya está.'],['Jajaja… ¿viste lo que hice? Ya fue, ya lo quisiste.','Jaja, el quiero era tuyo, campeón. Tarde.'],['Jaja… ¿no te diste cuenta? El quiero lo tenías vos. Ya está, ya cagaste.','Jeje… tarde, pibe. Ya lo quisiste.'],['Je. El quiero era tuyo, pibe. Ahora ya está.','Mm… je. Tarde para avivarse.']][lv()];
+    setTimeout(function(){dice(pick(risa),'risa_'+HN)},1400);
+  }
+  return o;
+};
+/* ---------- al terminar la partida: cuántas te tiró y cuántas agarraste ---------- */
+var _end=W.endUI;
+W.endUI=function(){
+  var h=_end.apply(this,arguments);
+  try{
+    if(!on()||!vsIA()||!C.r)return h;
+    var txt='🤥 Tu rival te tiró <b style="color:#ffd77a">'+C.r+'</b> mentira'+(C.r>1?'s':'')+' y agarraste <b>'+C.a+'</b>.'+(C.a<C.r?'<br><small>¿Cuáles fueron las otras? Quedate con la duda.</small>':'<br><small>¡No se te escapó ninguna!</small>');
+    var div='<div class="tq-fin-mt" style="flex:0 0 auto;max-width:330px;margin:0 auto;padding:8px 12px;border-radius:12px;background:rgba(0,0,0,.5);border:1px solid rgba(255,207,122,.45);color:#f6e7cc;font:600 15px/1.35 Georgia,serif;text-align:center">'+txt+'</div>';
+    var sc='<div>'+S.p+' a '+S.a+'</div>',i=h.indexOf(sc);
+    h=i>=0?h.slice(0,i+sc.length)+div+h.slice(i+sc.length):h.replace(/<\/div>\s*$/,div+'</div>');
+    if(!C._lg){C._lg=1;lg('🤥 Mentiras de tu rival: '+C.r+'. Agarraste: '+C.a+'.')}
+  }catch(e){}
+  return h;
+};
+})();
+</script>
+<style id="v49-carta-abajo">
+/* ===== v49: el Viejo y el Finalista pueden deslizar su carta abajo de la que ya tenían en la mesa ===== */
+.baza.tq-ab-tapa{cursor:pointer}
+.baza.tq-ab-tapa::after{content:"";position:absolute;inset:-6px;border-radius:12px}
+.tq-ab-rev{animation:tqAbRev .5s ease-out both}
+@keyframes tqAbRev{0%{transform:translateY(-14px) scale(1.08)}100%{transform:none}}
+</style>
+<script id="v49-carta-abajo-js">
+(function(){
+'use strict';
+var W=window;
+function on(){try{return CFG.mt===1}catch(e){return false}}
+function vsIA(){try{return !HS}catch(e){return true}}
+function lv(){try{return Math.max(0,Math.min(3,DL|0))}catch(e){return 1}}
+function dice(t,k){try{DLG.say(t,0,k||('ab_'+Date.now()),true)}catch(e){}}
+var OCULTA=0;
+/* que no se lea en el historial cuál tiró */
+var _lg=W.lg;W.lg=function(t,k){if(OCULTA&&/jugó el /.test(t))t=String(t).replace(/jugó el .*/,'jugó una carta.');return _lg.call(this,t,k)};
+var _pC=W.playC;
+W.playC=function(w,idx){
+  var abajo=false;
+  try{
+    abajo=w==='a'&&on()&&vsIA()&&G&&!G.over&&!G.pend&&G.turn==='a'&&!G.tb.p&&G.pl.a.length>=1&&G.res.length>=1&&lv()>=2&&R(lv()===3?.22:.12);
+  }catch(e){}
+  OCULTA=abajo?1:0;
+  var n0=G&&G.pl&&G.pl.a.length;
+  try{var r=_pC.apply(this,arguments)}finally{OCULTA=0}
+  try{if(abajo&&G.pl.a.length===n0+1&&G.tb.a&&!G.tb.p)G.tqAb={i:G.pl.a.length-1,c:G.tb.a}}catch(e){}
+  return r;
+};
+function destapa(porVos){
+  var a=G&&G.tqAb;if(!a||a.rev)return;a.rev=1;
+  var c=a.c;
+  if(porVos){
+    ban('¡ABAJO TENÍA<br><small>el '+c.n+' de '+c.s+'!</small>','pen','p');
+    lg('👀 Tocaste la pila: el rival había tirado el '+c.n+' de '+c.s+' abajo.');
+    dice(pick(lv()===3?['Je. Buen ojo, pibe.','Mirá vos… te diste cuenta.','Bien ahí. No cualquiera la ve.']:['¡Uh, me la viste! Jaja.','Epa, qué atento, campeón.','Jaja, era para ver si estabas despierto.']),'ab_v_'+HN);
+  }else lg('🃏 El rival había tirado el '+c.n+' de '+c.s+' abajo de la otra.');
+  render();
+}
+W.tqDestapa=function(){destapa(true)};
+/* cuando jugás vos, la baza se resuelve y se ve todo */
+var _pC2=W.playC;
+W.playC=function(w){var a=G&&G.tqAb;var r=_pC2.apply(this,arguments);try{if(w==='p'&&a&&!a.rev){a.rev=1;lg('🃏 El rival había tirado el '+a.c.n+' de '+a.c.s+' abajo de la otra.')}}catch(e){}return r};
+var _r=W.render;
+W.render=function(){
+  var r=_r.apply(this,arguments);
+  try{
+    var a=G&&G.tqAb,pz=document.getElementById('pozo');
+    if(a&&pz&&ST==='game'){
+      var bz=pz.querySelectorAll('.baza'),cur=bz[a.i],prev=bz[a.i-1];
+      if(cur&&prev){
+        var cs=cur.children,ps=prev.children,cc=null,pc=null;
+        for(var k=0;k<cs.length;k++)if(!cs[k].classList.contains('lb')){cc=cs[k];break}
+        for(k=0;k<ps.length;k++)if(!ps[k].classList.contains('lb')){pc=ps[k];break}
+        if(!a.rev&&cc&&pc){
+          var R1=cc.getBoundingClientRect(),R0=pc.getBoundingClientRect();
+          cc.style.transition='none';
+          cc.style.transform='translate('+(R0.left-R1.left+5)+'px,'+(R0.top-R1.top+3)+'px) rotate(-4deg)';
+          cur.style.zIndex='1';prev.style.zIndex='3';prev.style.position='relative';
+          prev.classList.add('tq-ab-tapa');
+          prev.onclick=function(e){e.stopPropagation();W.tqDestapa()};
+        }else if(a.rev&&cc&&!a.an){a.an=1;cc.classList.add('tq-ab-rev')}
+      }
     }
   }catch(e){}
   return r;
