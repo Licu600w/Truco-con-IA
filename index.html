@@ -8217,6 +8217,127 @@ html.ap-prac body #app .mid .hint{display:block!important;margin:6px 8px 2px}
   .ap-st{padding:2px 0 !important}
   .ap-txt{padding:6px 8px}
 }
+
+
+/* ===== tipografía más viva / colorincha ===== */
+.ap-top b{
+  font:800 16px/1.05 'TqBronce',Georgia,serif;
+  color:#ffe39a;
+  letter-spacing:.2px;
+  text-shadow:0 2px 0 #3a1d06, 0 0 14px rgba(255,200,80,.35);
+}
+.ap-lb{
+  gap:8px;
+  margin-top:2px;
+}
+.ap-lb span{
+  font:800 12.5px/1.15 'TqBronce',Georgia,serif;
+  letter-spacing:.3px;
+  text-shadow:0 1px 0 #000, 0 0 8px rgba(0,0,0,.5);
+}
+/* colores por palo en las etiquetas (orden típico: espada, basto, oro, copa) */
+.ap-abanico + .ap-lb span:nth-child(1),
+.ap-row.ap-abanico + .ap-lb span:nth-child(1){color:#7eb6ff}
+.ap-abanico + .ap-lb span:nth-child(2),
+.ap-row.ap-abanico + .ap-lb span:nth-child(2){color:#8fd98a}
+.ap-abanico + .ap-lb span:nth-child(3),
+.ap-row.ap-abanico + .ap-lb span:nth-child(3){color:#ffd24a}
+.ap-abanico + .ap-lb span:nth-child(4),
+.ap-row.ap-abanico + .ap-lb span:nth-child(4){color:#ff8a8a}
+
+/* por si el label va junto a una fila sin clase abanico: colorear por data o por orden genérico */
+.ap-lb span:nth-child(1){color:#7eb6ff}
+.ap-lb span:nth-child(2){color:#8fd98a}
+.ap-lb span:nth-child(3){color:#ffd24a}
+.ap-lb span:nth-child(4){color:#ff8a8a}
+.ap-lb4 span{color:#ffd77a} /* escalera: mantener dorado legible */
+
+/* separadores entre cartas (‹) más juguetones */
+.ap-sep{
+  font:900 22px/1 Georgia,serif;
+  color:#ffd77a;
+  opacity:.9;
+  text-shadow:0 2px 0 #000, 0 0 10px rgba(255,200,80,.4);
+}
+
+/* títulos y textos del globo: más cálidos */
+.ap-txt{
+  background:linear-gradient(180deg,#fffaf0 0%,#f3e2b8 100%);
+  border:2px solid #2a1608;
+  box-shadow:0 6px 16px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.55);
+}
+.ap-txt h3{
+  font:800 16.5px/1.15 'TqBronce',Georgia,serif;
+  color:#6b3210;
+  letter-spacing:.15px;
+}
+.ap-txt p{
+  font:600 13.5px/1.38 system-ui, -apple-system, sans-serif;
+  color:#3a2414;
+}
+.ap-txt p b{color:#8a3d0c;font-weight:800}
+
+/* botón principal más tentador */
+.ap-btn{
+  background:linear-gradient(180deg,#ffc75a 0%,#e89a2a 45%,#c46e12 100%) !important;
+  color:#2a1406 !important;
+  border:2px solid #1a0c04 !important;
+  text-shadow:0 1px 0 rgba(255,240,200,.45);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 4px 0 #6a3a10, 0 8px 16px rgba(0,0,0,.35) !important;
+  letter-spacing:.4px;
+}
+.ap-btn:active{
+  transform:translateY(3px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 1px 0 #6a3a10, 0 3px 8px rgba(0,0,0,.3) !important;
+}
+
+/* lista de lecciones un toque más viva */
+.ap-ls button span{color:#ffe6a8}
+.ap-ls small{color:#e0c48a}
+.ap-in{color:#f3e0b0;font-weight:500}
+
+
+/* ===== globo del Viejo: tipografía más limpia y legible ===== */
+.ap-txt{
+  background:linear-gradient(180deg,#fffdf6 0%,#f6e7c4 100%) !important;
+  border:2px solid #2a1608 !important;
+  border-radius:16px !important;
+  box-shadow:0 8px 18px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.65) !important;
+  padding:10px 12px !important;
+}
+.ap-txt h3{
+  font-family:Georgia,'Times New Roman',serif !important;
+  font-weight:700 !important;
+  font-size:17px !important;
+  line-height:1.2 !important;
+  color:#5a2a0c !important;
+  letter-spacing:0 !important;
+  text-shadow:none !important;
+  margin:0 0 4px !important;
+}
+.ap-txt p{
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif !important;
+  font-weight:500 !important;
+  font-size:14.5px !important;
+  line-height:1.4 !important;
+  color:#2c1a0c !important;
+  text-shadow:none !important;
+}
+.ap-txt p b{
+  font-weight:800 !important;
+  color:#7a3a10 !important;
+}
+/* colores de palo dentro del texto */
+.ap-txt .ap-e{color:#2f5fbf !important}
+.ap-txt .ap-b{color:#2f7a32 !important}
+.ap-txt .ap-o{color:#b8860b !important}
+.ap-txt .ap-c{color:#b3261e !important}
+
+/* avatar un toque más prolijo */
+.ap-txt .ap-av, .ap-txt > i.ap-av{
+  width:44px;height:44px;border-radius:50%;
+  box-shadow:0 2px 6px rgba(0,0,0,.35);
+}
 </style>
 <script id="v58-aprender-js">
 /* v58: Aprender a jugar. Lecciones cortas (como un video que vas pasando), preguntas de opción múltiple
@@ -8313,7 +8434,7 @@ function qSena(){
 /* ---------- lecciones ---------- */
 var L=W.AP_L=[
 {id:'cartas',t:'Las cartas',d:'El mazo, los palos y cómo arranca',s:[
- {h:'El mazo español',p:'El truco se juega con <b>40 cartas</b> de cuatro palos: <b>espada, basto, oro y copa</b>.',v:function(){return fila([C(1,'espada'),C(1,'basto'),C(1,'oro'),C(1,'copa')],'','ap-abanico')+'<div class="ap-lb"><span>Espada</span><span>Basto</span><span>Oro</span><span>Copa</span></div>'}},
+ {h:'El mazo español',p:'El truco se juega con <b>40 cartas</b> de cuatro palos: <b class="ap-e">espada</b>, <b class="ap-b">basto</b>, <b class="ap-o">oro</b> y <b class="ap-c">copa</b>.',v:function(){return fila([C(1,'espada'),C(1,'basto'),C(1,'oro'),C(1,'copa')],'','ap-abanico')+'<div class="ap-lb"><span>Espada</span><span>Basto</span><span>Oro</span><span>Copa</span></div>'}},
  {h:'Sin 8 ni 9',p:'Cada palo va del 1 al 12, pero <b>sin el 8 ni el 9</b>. Por eso son 10 cartas por palo.',v:function(){return '<div class="ap-diez">'+[1,2,3,4,5,6,7].map(function(n,i){return K(C(n,'oro'),i)}).join('')+'<div class="c ap-k ap-no" style="--i:7"><b>8</b></div><div class="c ap-k ap-no" style="--i:8"><b>9</b></div>'+[10,11,12].map(function(n,i){return K(C(n,'oro'),9+i)}).join('')+'</div>'}},
  {q:1,g:qTxt('¿Cuál de estas cartas NO se usa en el truco?',['El 8 de oro','El 7 de oro','El 12 de basto','El 1 de copa'],'Los 8 y los 9 se sacan del mazo. Todas las demás se usan.')},
  {h:'Cómo arranca',p:'Se reparten <b>3 cartas a cada uno</b>. El que no reparte es <b>mano</b>: juega primero y gana los empates. La partida es <b>a 30 puntos</b>, o a 15 si querés una corta.',v:function(){return '<div class="ap-mano">'+manoH([C(3,'espada'),C(11,'copa'),C(6,'basto')])+'<b class="ap-tag" style="--i:3">Sos mano</b></div>'}}
