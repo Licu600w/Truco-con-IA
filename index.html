@@ -5650,6 +5650,7 @@ var VE={
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw {name:'NoHay'};
     VE.on=true;
     try{
+      try{W.TQSES&&TQSES(1)}catch(e){}
       var C=W.AudioContext||W.webkitAudioContext;VE.cx=VE.cx||new C();try{VE.cx.resume()}catch(e){}
       var st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
       if(!VE.on){st.getTracks().forEach(function(t){t.stop()});return false}
@@ -6426,6 +6427,7 @@ W.optsUI=function(){
     +tqImp()
     +'<div style="height:14px"></div>'
     +sec('Sonido','<div class="cf-audio" style="grid-template-columns:1fr"><div class="cf-knobs">'+kn('vg','Sonido general')+kn('vv','Voces')+kn('vf','Efectos de sonido')+kn('vm','Música')+'</div></div>')
+    +sec('Música de tu celular',seg(b('CFG.mm=1','Que siga',CFG.mm!==0)+b('CFG.mm=0','Que se corte',CFG.mm===0))+'<small style="display:block;margin-top:6px;opacity:.85;line-height:1.35">'+(CFG.mm!==0?'Podés jugar con Spotify o un video de fondo. Si el iPhone está en silencio, el juego no suena.':'Suena solo el juego, aunque el iPhone esté en silencio.')+'</small>')
     /* 4 · más opciones */
     +'<details class="cf-mas"'+(MAS?' open':'')+' ontoggle="cfMas(this.open)"><summary>Más opciones</summary><div>'
       +sec('Velocidad del juego',seg(['Lenta','Normal','Rápida'].map(function(n,i){return b('CFG.sp='+i,n,CFG.sp==i)}).join('')))
@@ -6477,8 +6479,12 @@ try{if(CFG&&CFG.mz===3&&!CFG.mz5){CFG.mz=4;CFG.mz5=1;localStorage.setItem('tcfg'
 
 /* ---------- motor de audio propio ---------- */
 var cx=null,musG,sfxG,MUSVOL=0.16;
+/* v73-sesion. iPhone: 'ambient' se mezcla con Spotify o un video en miniatura (pero respeta la llave de silencio);
+   'playback' corta lo demas y suena siempre. Con el microfono abierto manda el telefono. */
+W.TQSES=function(mic){try{var a=navigator.audioSession;if(!a)return;var m=mic||(W.TQVE&&TQVE.on)||(typeof LIS!=='undefined'&&LIS),q=m?'auto':cfg('mm',1)?'ambient':'playback';if(a.type!==q)a.type=q}catch(e){}};
+W.TQSES();setInterval(function(){W.TQSES()},1000);
 function arranca(){
-  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}  /* iPhone: que suene aunque esté en silencio */
+  W.TQSES();
   if(cx){if(cx.state!=='running')try{cx.resume()}catch(e){}return}
   try{cx=new AC()}catch(e){return}
   var comp=cx.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=4;comp.connect(cx.destination);
