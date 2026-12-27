@@ -10161,15 +10161,17 @@ function habilitado(){try{return dueno()||localStorage.getItem('tq_online')==='1
 function red(code){return SIM?netSimulado(code):netFirebase(code)}
 
 /* ---------------- estado del online ---------------- */
-var ON=null;   /* {code,seat:0 anfitrión|1 invitado,net,yo:{n,pj},rival:{n,pj},activo,seq,last,empezo,fin,prevD} */
+var ON=null,MCOR=0,TT={key:'',dl:0,rdl:0,cut:0};   /* {code,seat:0 anfitrión|1 invitado,net,yo:{n,pj},rival:{n,pj},activo,seq,last,empezo,fin,prevD} */
 W.TQON=function(){return ON};
 function codigo(){var L='ABCDEFGHJKLMNPQRSTUVWXYZ',s='';for(var i=0;i<4;i++)s+=L[Math.floor(Math.random()*L.length)];return s}
 
 /* el personaje de cada uno: el del anfitrión y el del invitado (como en el De a 2) */
-function ponHa(){if(!ON||!ON.rival)return;CFG.ha=ON.seat===0?[ON.yo.pj,ON.rival.pj]:[ON.rival.pj,ON.yo.pj]}
+/* en cada celu, la mesa y el fondo son los del rival que tenés enfrente */
+function ponHa(){if(!ON||!ON.rival)return;CFG.ha=[ON.rival.pj|0,ON.rival.pj|0]}
+var _end2=W.endUI;if(_end2)W.endUI=function(){var s=_end2.apply(this,arguments);try{if(ON&&ON.rival&&S.p>=TG)s=s.split(portrait(ON.rival.pj|0,'smug',true)).join(portrait(ON.yo.pj|0,'smug',true))}catch(e){}return s};
 function foto0(){return JSON.stringify({G:G,S:S,HN:HN,TG:TG,HSF:HSF,HSN:HSN})}
 function foto(){return foto0()}
-function manda(turno,fin){if(!ON)return;ON.seq++;if(W.TQONLOG)console.log('@manda seq',ON.seq,'turno',turno,'fin',fin,'HN',HN,'HSW',HSW,'turn',G&&G.turn,'over',G&&G.over);var st={seq:ON.seq,de:ON.seat,turno:turno,fin:fin?1:0,t:Date.now(),s:foto()};
+function manda(turno,fin){if(!ON)return;ON.seq++;if(W.TQONLOG)console.log('@manda seq',ON.seq,'turno',turno,'fin',fin,'HN',HN,'HSW',HSW,'turn',G&&G.turn,'over',G&&G.over);var st={seq:ON.seq,de:ON.seat,turno:turno,fin:fin?1:0,t:Date.now(),s:foto(),rest:(TT.dl&&ON.activo)?Math.max(0,TT.dl-Date.now()):0,cor:MCOR?1:0};MCOR=0;
   ON.net.put('st',st).catch(function(){estado('No se pudo mandar la jugada. Revisá internet.')})}
 
 /* arranca la partida en este celu, sin repartir (la mesa llega del otro) */
@@ -10193,7 +10195,8 @@ function recibe(t){
   if(ON.seat===1&&!ON.rival&&t.h)ON.rival={n:t.h.n,pj:t.h.pj|0};
   var st=t.st;if(W.TQONLOG&&st)console.log('@recibe seq',st.seq,'de',st.de,'turno',st.turno,'last',ON.last);if(!st||st.seq<=ON.last||st.de===ON.seat)return;ON.last=st.seq;ON.seq=Math.max(ON.seq,st.seq);
   if(!ON.empezo){ON.empezo=1;cierraPanel();preparaJuego()}
-  if(st.turno===ON.seat||st.fin){carga(st);ON.activo=!st.fin;if(st.fin)ON.fin=1;render();bloqueo();return}
+  TT.rdl=st.rest>0?Date.now()+st.rest:0;
+  if(st.turno===ON.seat||st.fin){carga(st);ON.activo=!st.fin;if(st.fin)ON.fin=1;TT.key='';render();bloqueo();if(st.cor&&ON.activo){TT.cut=0;repartir()}return}
   /* el otro sigue jugando: guardamos la mesa (para tener los puntos al día) y seguimos esperando */
   try{carga(st);HSW=0;ON.activo=false}catch(e){}
   render();bloqueo();
@@ -10219,9 +10222,10 @@ W.render=function(){if(ON&&ON.empezo&&!ON.activo&&HSW&&G)HSW=0;var r=_r.apply(th
       }
     }finally{ocup=0}
   }
-  boton();bloqueo();micBtn();return r};
+  if(ON&&ON.empezo&&ST==='game'&&ON.rival){var R0=D.documentElement,lv=String(ON.rival.pj|0);if(R0.getAttribute('data-alv')!==lv)R0.setAttribute('data-alv',lv)}
+  reloj();boton();bloqueo();micBtn();return r};
 var vT=0,ultFoto='';
-function vista(){clearTimeout(vT);vT=setTimeout(function(){if(!ON||!ON.activo||!G||HSW)return;var f=foto();if(f===ultFoto)return;ultFoto=f;manda(ON.seat,0)},180)}
+function vista(){clearTimeout(vT);vT=setTimeout(function(){if(!ON||!ON.activo||!G||HSW)return;var f=foto();if(f===ultFoto)return;ultFoto=f;manda(ON.seat,0)},90)}
 var _manda=manda;manda=function(t,fi){ultFoto=foto();return _manda(t,fi)};
 /* mientras juega el otro: la mesa se ve, pero no se toca */
 function bloqueo(){
@@ -10229,8 +10233,7 @@ function bloqueo(){
   if(!ver){if(b)b.remove();return}
   if(!b){b=D.createElement('div');b.id='tqon-blk';b.innerHTML='<div class="tqon-tb"></div>';
     ['pointerdown','click','touchstart'].forEach(function(ev){b.addEventListener(ev,function(e){e.stopPropagation();e.preventDefault()},true)});D.body.appendChild(b)}
-  var q=G.pend,rv=esc2(ON.rival?ON.rival.n:'tu rival'),t=G.over?'Terminó la mano…':q&&q.by==='p'?'Esperando qué contesta '+rv+'…':'Juega '+rv+'…';
-  b.querySelector('.tqon-tb').innerHTML='⏳ '+t;
+  b.querySelector('.tqon-tb').innerHTML='';
 }
 
 /* ---------------- walkie-talkie: la voz va directo de celu a celu (WebRTC); Firebase solo sirve para que se encuentren ---------------- */
@@ -10253,14 +10256,25 @@ function voz(t){
   var h=D.getElementById('tqon-hab'),habla=t.hab!=null&&t.hab!==ON.seat&&t.hab>=0;
   if(habla&&!h){h=D.createElement('div');h.id='tqon-hab';D.body.appendChild(h)}
   if(h){if(habla)h.textContent='🎙️ '+(ON.rival?ON.rival.n:'Tu rival')+' está hablando';else h.remove()}
+  if(!!habla!==!!OIGO){OIGO=habla?1:0;duck()}
 }
-function vozFin(){if(!V)return;try{V.track&&V.track.stop()}catch(e){}try{V.pc.close()}catch(e){}try{V.aud.remove()}catch(e){}V=null;var h=D.getElementById('tqon-hab');if(h)h.remove()}
-function micOn(){var b=D.getElementById('tqon-mic');if(!ON||!V)return;b&&b.classList.add('on');try{V.aud.play().catch(function(){})}catch(e){}
-  var dale=function(){if(!b||!b.classList.contains('on'))return;V.track.enabled=true;ON.net.put('hab',ON.seat)};
+function vozFin(){HABLO=0;OIGO=0;duck(1);if(!V)return;try{V.track&&V.track.stop()}catch(e){}try{V.pc.close()}catch(e){}try{V.aud.remove()}catch(e){}V=null;var h=D.getElementById('tqon-hab');if(h)h.remove()}
+/* el micrófono se pide una sola vez al empezar y queda listo: así no se pierde el primer segundo */
+function pideMic(){
+  if(!V||V.track||V.pidiendo)return V&&V.pidiendo;
+  try{W.TQSES&&W.TQSES(true)}catch(e){}
+  V.pidiendo=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+   .then(function(st){if(!V){st.getTracks().forEach(function(x){x.stop()});return}V.track=st.getAudioTracks()[0];V.track.enabled=false;return V.sender.replaceTrack(V.track)})
+   .catch(function(e){if(V)V.pidiendo=null;throw e});
+  return V.pidiendo}
+var SUELTA=0,HABLO=0,OIGO=0;
+function micOn(){var b=D.getElementById('tqon-mic');if(!ON||!V)return;clearTimeout(SUELTA);b&&b.classList.add('on');HABLO=1;duck();try{V.aud.play().catch(function(){})}catch(e){}
+  var dale=function(){if(!b||!b.classList.contains('on')||!V||!V.track)return;V.track.enabled=true;ON.net.put('hab',ON.seat)};
   if(V.track)return dale();
-  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(st){if(!V)return;V.track=st.getAudioTracks()[0];V.track.enabled=false;return V.sender.replaceTrack(V.track)}).then(dale)
-   .catch(function(){aviso2('Sin permiso de micrófono')})}
-function micOff(){var b=D.getElementById('tqon-mic');b&&b.classList.remove('on');if(V&&V.track)V.track.enabled=false;if(ON)ON.net.put('hab',-1)}
+  (pideMic()||Promise.reject()).then(dale).catch(function(){b&&b.classList.remove('on');HABLO=0;duck();aviso2('No pude abrir el micrófono. Abrí el juego en Chrome o Safari (no desde Instagram) y permitilo.')})}
+function micOff(){var b=D.getElementById('tqon-mic');b&&b.classList.remove('on');HABLO=0;
+  clearTimeout(SUELTA);SUELTA=setTimeout(function(){if(V&&V.track&&!HABLO)V.track.enabled=false;duck()},450);   /* cola: no se corta la última palabra */
+  if(ON)ON.net.put('hab',-1)}
 function micBtn(){
   var b=D.getElementById('tqon-mic'),ver=ON&&ON.empezo&&ST==='game'&&V;
   if(!ver){if(b)b.remove();return}
@@ -10279,6 +10293,7 @@ var _hw=W.hsWait;
 W.hsWait=function(){
   if(!ON)return _hw.apply(this,arguments);
   if(ON.activo&&G){return '<div class="tqon-esp"><div class="tqon-ic">🃏</div><h2>Repartiendo…</h2></div>'}
+  if(G&&ON.empezo){setTimeout(function(){if(ON&&!ON.activo&&HSW){HSW=0;render()}},0);return ''}
   var rv=esc2(ON.rival?ON.rival.n:'tu rival'),s=S;
   return '<div class="tqon-esp"><div class="tqon-ic">⏳</div><h2>Juega '+rv+'…</h2>'
    +'<p>Cuando termine su jugada te llega la mesa.</p>'
@@ -10322,9 +10337,10 @@ W.tqOnPj=function(i){D.querySelectorAll('#tqon .tqon-pj button').forEach(functio
 W.tqOnCerrar=function(){if(ON&&!ON.empezo){var o=ON;ON=null;o.net.close();if(o.seat===0)o.net.del()}cierraPanel()};
 W.tqOnCrear=function(){
   if(ON||!habilitado())return;var me=yo(),code=codigo(),net=red(code);estado('Creando sala…');
+  var lk=location.href.split(/[?#]/)[0]+'?sala='+code;try{navigator.clipboard.writeText('¡Vení a jugar un truco conmigo! Sala '+code+': '+lk).then(function(){aviso2('Link copiado: pegalo en WhatsApp')}).catch(function(){})}catch(e){}
   net.get('').then(function(t){if(t)throw new Error('ocupada');return net.put('',{h:{n:me.n,pj:me.pj,t:Date.now()},v:1})})
    .then(function(){ON={code:code,seat:0,net:net,yo:me,rival:null,activo:false,seq:0,last:0};net.listen(recibe);
-     estado('Sala <b class="tqon-big">'+code+'</b><br>Pasale este código a tu amigo.<br><button class="tqon-b sec" style="width:auto;display:inline-block;padding:9px 16px" onclick="tqOnCompartir()">📤 Mandarle el link</button><br>Esperando que entre…')})
+     estado('Sala <b class="tqon-big">'+code+'</b><br>El link ya está copiado: pegalo en WhatsApp.<br><button class="tqon-b sec" style="width:auto;display:inline-block;padding:9px 16px" onclick="tqOnCompartir()">📤 Mandarle el link</button><br>Esperando que entre…')})
    .catch(function(e){estado(e.message==='ocupada'?'Probá de nuevo.':'No se pudo crear la sala. ¿Tenés internet?')});
 };
 W.tqOnCompartir=function(){if(!ON)return;var u=location.href.split(/[?#]/)[0]+'?sala='+ON.code,t='¡Vení a jugar un truco conmigo! Sala '+ON.code+': '+u;
@@ -10358,6 +10374,121 @@ W.tqOnInv=function(){var v=(D.getElementById('tqon-inv').value||'');if(hashT(v)!
   try{localStorage.setItem('tq_online','1')}catch(e){}cierraPanel();boton();panel();
   if(SALA){var c=D.getElementById('tqon-c');if(c)c.value=SALA.toUpperCase();estado('Elegí tu nombre y personaje, y tocá <b>Unirme</b>.')}};
 
+
+/* ================= v75 ================= */
+
+/* ---- reloj de 30 s: a los 0 tira una carta al azar (o dice "no quiero") ---- */
+function queDebo(){
+  if(!G||G.over||HSW||G.slip)return 0;
+  if(G.pend&&G.pend.by==='a')return 'r';
+  if(!G.pend&&G.turn==='p'&&!(G.tb.p&&G.tb.a)&&G.h&&G.h.p&&G.h.p.length)return 'c';
+  return 0}
+function reloj(){
+  if(!ON||!ON.empezo||!ON.activo||!G){if(ON&&ON.activo===false)TT.key='';return}
+  var k=queDebo(),key=k?[HN,k,G.res.length,G.tb.p&&G.tb.p.id,G.tb.a&&G.tb.a.id,G.pend&&G.pend.k,G.pend&&G.pend.v,(G.ec||[]).length,G.pts].join('|'):'';
+  if(key!==TT.key){TT.key=key;TT.dl=key?Date.now()+30000:0}
+}
+function cartel(){
+  var e=D.getElementById('tqon-rel'),txt='',dl=0,yo=false,cut=CUT&&ON&&ON.activo&&CUT.humano&&!CUT.busy;
+  if(ON&&ON.empezo&&!ON.fin&&ST==='game'&&G!==undefined){
+    var rv=esc2(ON.rival?ON.rival.n:'tu rival');
+    if(cut){if(!TT.cut)TT.cut=Date.now()+20000;dl=TT.cut;yo=true;txt='Cortá vos'}
+    else if(ON.activo&&TT.dl&&G&&queDebo()){dl=TT.dl;yo=true;txt=queDebo()==='r'?'Te toca contestar':'Te toca'}
+    else if(!ON.activo&&G){dl=TT.rdl;txt=(G.over?'Corta y reparte ':'Juega ')+rv}
+  }
+  if(!txt){if(e)e.remove();return}
+  if(!e){e=D.createElement('div');e.id='tqon-rel';D.body.appendChild(e)}
+  var s=dl?Math.max(0,Math.ceil((dl-Date.now())/1000)):0,lim=cut?20:30;
+  e.className=(yo?'yo':'')+(dl&&s<=10?' ap':'');
+  e.style.setProperty('--p',dl?Math.min(1,s/lim):1);e.style.setProperty('--c',dl&&s<=10?'#ff6b5a':yo?'#4ade80':'#ffd77a');
+  e.innerHTML='<i><b>'+(dl?s:'…')+'</b></i>'+txt;
+  /* se acabó el tiempo */
+  if(yo&&dl&&Date.now()>=dl){
+    if(cut){TT.cut=0;try{cutNow(Math.floor(5+Math.random()*30))}catch(x){}return}
+    TT.dl=0;var k=queDebo();
+    try{if(k==='r'){aviso2('Se te acabó el tiempo: no quiero');rn()}
+        else if(k==='c'){var i=Math.floor(Math.random()*G.h.p.length);aviso2('Se te acabó el tiempo: tiré una carta');jugarCartaIdx(i)}}catch(x){}
+  }
+  if(!cut)TT.cut=0;
+}
+setInterval(function(){try{if(ON)reloj();cartel()}catch(e){}},250);
+
+/* ---- el corte: corta a mano el que es mano, en su celu ---- */
+var _rep2=W.repartir;W.repartir=function(){var r=_rep2.apply(this,arguments);if(ON&&CUT){CUT.humano=CUT.m==='p';TT.cut=0}return r};
+var _auto2=W.auto;W.auto=function(){
+  if(ON&&ON.activo&&G&&!ON.fin){var nm=G.mano==='p'?'a':'p';
+    if(nm==='a'){ON.activo=false;MCOR=1;resetTimers();manda(1-ON.seat,0);render();return}}   /* la próxima mano es del otro: que corte él */
+  return _auto2.apply(this,arguments)};
+
+/* ---- la música baja mientras alguien habla por el walkie ---- */
+var VG0=null;
+function duck(fin){try{
+  var on=!fin&&(HABLO||OIGO);
+  if(on&&VG0==null){VG0=CFG.vg==null?1:+CFG.vg;CFG.vg=VG0*0.15}
+  else if(!on&&VG0!=null){CFG.vg=VG0;VG0=null}
+}catch(e){}}
+var _set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='tcfg'&&VG0!=null){try{var o=JSON.parse(v);o.vg=VG0;v=JSON.stringify(o)}catch(e){}}return _set.call(this,k,v)};
+/* en el online la sesión de audio del iPhone queda en "micrófono": si no, el iPhone no deja usarlo */
+var _ses=W.TQSES;if(_ses)W.TQSES=function(m){return _ses(m||!!(ON&&ON.empezo))};
+/* apenas arranca la partida (primer toque), pedimos el micrófono */
+D.addEventListener('pointerdown',function(){if(ON&&ON.empezo&&V&&!V.track&&!V.pidiendo&&!V.nopide){V.nopide=1;var p=pideMic();p&&p.catch(function(){})}},true);
+
+/* ---- cantar hablando + walkie: mientras alguien habla por el walkie, el juego no escucha cantos ---- */
+var CALLA=0;
+function walkieOcupado(){return HABLO||OIGO||Date.now()<CALLA}
+setInterval(function(){if(HABLO||OIGO)CALLA=Date.now()+1500},200);
+['tqOye','ejecutar'].forEach(function(nm){var f=W[nm];if(typeof f==='function')W[nm]=function(){if(ON&&walkieOcupado())return;return f.apply(this,arguments)}});
+
+/* ================= para todo el juego (no solo online) ================= */
+
+/* ---- los cantos de mentira: sin la nariz 🤥, el botón en rojo ---- */
+var css2=D.createElement('style');css2.textContent=
+ '.acts button.tq-tr::after{content:none!important}'
++'.acts button.tq-tr{font-style:normal!important;background:linear-gradient(#b3352a,#7a1c15)!important;color:#ffe9e2!important;border-color:#ff8a78!important}'
+/* envido: mantener apretado */
++'#tq-env{position:fixed;z-index:99000;display:flex;gap:8px;padding:8px;background:#1a0e06f2;border:2px solid #e0ae4e;border-radius:22px;box-shadow:0 8px 30px #000c;transform:translate(-50%,-100%);animation:tqenv .14s ease-out}'
++'@keyframes tqenv{from{opacity:0;transform:translate(-50%,-80%) scale(.85)}}'
++'#tq-env button{min-width:86px;min-height:60px;border-radius:16px;border:2px solid #a07a3a;background:linear-gradient(#3a2412,#24150a);color:#ffe7b0;font:900 15px/1.15 system-ui;padding:8px 10px;transition:transform .08s}'
++'#tq-env button.sel{transform:scale(1.12);background:linear-gradient(#f0b84a,#c9852a);color:#2a170b;border-color:#fff2c0}'
++'#tq-env-v{position:fixed;inset:0;z-index:98999}'
++'.acts button.tq-envb{position:relative}.acts button.tq-envb::before{content:"";position:absolute;left:10%;right:10%;bottom:3px;height:3px;border-radius:2px;background:#ffd77a66}';
+D.head.appendChild(css2);
+
+/* ---- envido: tocalo y se abre como siempre; mantenelo apretado y elegís deslizando (como las reacciones) ---- */
+var EP2=null;
+function esEnvido(b){var o=b&&b.getAttribute&&b.getAttribute('onclick')||'';return /ENVO=!ENVO/.test(o)}
+function opcionesEnv(){try{if(!G||G.over)return[];var up=!!(G.pend&&G.pend.k==='e');var o=opcionesEnvido().map(function(k){return {k:k,t:EN[k],up:up}});return o}catch(e){return[]}}
+function cierraEnv(){var a=D.getElementById('tq-env'),v=D.getElementById('tq-env-v');a&&a.remove();v&&v.remove();EP2=null}
+function eligeEnv(k,up){cierraEnv();try{ENVO=0;if(up)subirE(k);else callE('p',k)}catch(e){}}
+function abreEnv(b){
+  var op=opcionesEnv();if(!op.length)return false;
+  cierraEnv();var r=b.getBoundingClientRect(),v=D.createElement('div');v.id='tq-env-v';v.onclick=cierraEnv;D.body.appendChild(v);
+  var a=D.createElement('div');a.id='tq-env';
+  a.innerHTML=op.map(function(o){return '<button data-k="'+o.k+'" data-up="'+(o.up?1:0)+'">'+(o.t.charAt(0).toUpperCase()+o.t.slice(1)).replace(' ','<br>')+'</button>'}).join('');
+  D.body.appendChild(a);
+  var w=a.offsetWidth,x=Math.max(w/2+6,Math.min(innerWidth-w/2-6,r.left+r.width/2));
+  a.style.left=x+'px';a.style.top=(r.top-10)+'px';
+  a.querySelectorAll('button').forEach(function(x){x.onclick=function(e){e.stopPropagation();eligeEnv(x.dataset.k,x.dataset.up==='1')}});
+  try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}
+  return true}
+function bajo(e){var el=D.elementFromPoint(e.clientX,e.clientY);return el&&el.closest&&el.closest('#tq-env button')}
+D.addEventListener('pointerdown',function(e){
+  var b=e.target.closest&&e.target.closest('.acts button');if(!b||!esEnvido(b))return;
+  var st={b:b,t:0,abierto:false};EP2=st;
+  st.t=setTimeout(function(){if(EP2!==st)return;st.abierto=abreEnv(b);if(st.abierto)EP2=st},300);
+},true);
+D.addEventListener('pointermove',function(e){if(!EP2||!EP2.abierto)return;var s=bajo(e);D.querySelectorAll('#tq-env button').forEach(function(x){x.classList.toggle('sel',x===s)})},true);
+D.addEventListener('pointerup',function(e){
+  if(!EP2)return;var st=EP2;clearTimeout(st.t);
+  if(!st.abierto){EP2=null;return}
+  var s=bajo(e);if(s){e.preventDefault();eligeEnv(s.dataset.k,s.dataset.up==='1')}
+  st.solto=Date.now();
+},true);
+D.addEventListener('click',function(e){if(EP2&&EP2.abierto&&EP2.solto&&Date.now()-EP2.solto<400){var b=e.target.closest&&e.target.closest('.acts button');if(b&&esEnvido(b)){e.preventDefault();e.stopPropagation();EP2.solto=0}}},true);
+D.addEventListener('contextmenu',function(e){var b=e.target.closest&&e.target.closest('.acts button');if(b&&esEnvido(b))e.preventDefault()},true);
+/* el botón de envido avisa que se puede mantener */
+var _r3=W.render;W.render=function(){var r=_r3.apply(this,arguments);try{if(!D.getElementById('tq-env'))EP2&&!EP2.abierto||0;D.querySelectorAll('.acts button').forEach(function(b){if(esEnvido(b)){b.classList.add('tq-envb');b.style.webkitUserSelect='none';b.style.webkitTouchCallout='none'}});if(D.getElementById('tq-env')&&(!G||G.over||ST!=='game'))cierraEnv()}catch(e){}return r};
+
 var css=D.createElement('style');css.textContent=
  '#tqon-btn{position:fixed;left:10px;top:10px;z-index:9000;border:2px solid #e0ae4e;background:#2a170bdd;color:#ffd77a;font:800 14px system-ui;border-radius:14px;padding:8px 12px}'
 +'#tqon{position:fixed;inset:0;z-index:99990;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px}'
@@ -10373,7 +10504,7 @@ var css=D.createElement('style');css.textContent=
 +'.tqon-esp{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#f6e7c8;padding:20px;font:16px system-ui}'
 +'.tqon-esp h2{color:#ffd77a;font:800 28px Georgia,serif;margin:8px 0}.tqon-ic{font-size:46px;animation:tqonr 2s linear infinite}@keyframes tqonr{to{transform:rotate(360deg)}}'
 +'.tqon-sc{margin:14px 0;font-size:20px;background:#0008;border:1px solid #e0ae4e;border-radius:12px;padding:10px 16px}.tqon-cod{opacity:.7}.tqon-esp .tqon-b{width:auto;padding:10px 18px}'
-+'#tqon-blk{position:fixed;left:0;right:0;bottom:0;height:46%;z-index:8500;background:linear-gradient(transparent,#0006 30%);display:flex;align-items:flex-start;justify-content:center}'
++'#tqon-blk{position:fixed;left:0;right:0;bottom:0;height:46%;z-index:8500;background:transparent}#tqon-blk .tqon-tb{display:none}'+'#tqon-rel{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 54px);transform:translateX(-50%);z-index:8650;display:flex;align-items:center;gap:8px;background:#000c;color:#ffd77a;border:2px solid #e0ae4e;border-radius:999px;padding:5px 14px 5px 6px;font:800 15px system-ui;pointer-events:none;white-space:nowrap}'+'#tqon-rel i{position:relative;width:30px;height:30px;border-radius:50%;background:conic-gradient(var(--c,#ffd77a) calc(var(--p,1)*360deg),#fff2 0);display:flex;align-items:center;justify-content:center;font:900 12px system-ui;font-style:normal;color:#fff}'+'#tqon-rel i::before{content:"";position:absolute;inset:4px;border-radius:50%;background:#1a0e06}#tqon-rel i b{position:relative}'+'#tqon-rel.yo{border-color:#4ade80;color:#b7f7c8}#tqon-rel.ap{border-color:#ff6b5a;color:#ffd0c8;animation:tqonp .5s ease-in-out infinite alternate}@keyframes tqonp{to{transform:translateX(-50%) scale(1.07)}}'
 +'.tqon-tb{margin-top:6px;background:#000c;color:#ffd77a;border:2px solid #e0ae4e;border-radius:14px;padding:8px 16px;font:800 16px system-ui}'
 +'#tqon-mic{position:fixed;right:10px;bottom:30%;z-index:8600;width:64px;height:64px;border-radius:50%;border:3px solid #e0ae4e;background:#2a170bee;color:#fff;font:900 26px system-ui;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 4px 14px #000a}'
 +'#tqon-mic small{font-size:9px;font-weight:800;color:#ffd77a;margin-top:2px}#tqon-mic.on{background:#c62f22;border-color:#ffb3a8;box-shadow:0 0 0 8px #c62f2255,0 0 24px #ff4b3a}#tqon-mic.sin{opacity:.55}'
@@ -10381,7 +10512,17 @@ var css=D.createElement('style');css.textContent=
 +'.tqon-av{position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:100000;background:#000d;color:#ffd77a;border:2px solid #e0ae4e;border-radius:14px;padding:10px 18px;font:800 15px system-ui;text-align:center}';
 D.head.appendChild(css);
 boton();
-if(LINK)setTimeout(function(){if(ST!=='home'||ON)return;if(!habilitado()){pideInv();return}panel();if(SALA){var c=D.getElementById('tqon-c');if(c)c.value=SALA.toUpperCase();estado('Elegí tu nombre y personaje, y tocá <b>Unirme</b>.')}},1500);
+if(LINK){var intentos=0,ve=function(){
+  if(ON||ST==='game')return;
+  if(!D.getElementById('app')||!D.getElementById('app').children.length||D.getElementById('tqload')){if(intentos++<60)return setTimeout(ve,250)}
+  try{if(ST!=='home'){ST='home';render()}}catch(e){}
+  if(!habilitado()){pideInv();return}
+  var n=leer('tqon_n',''),pj=leer('tqon_pj',null);
+  panel();
+  if(SALA){var c=D.getElementById('tqon-c');if(c)c.value=SALA.toUpperCase();
+    if(n&&pj!=null){estado('Entrando a la sala '+SALA.toUpperCase()+'…');setTimeout(function(){if(!ON)W.tqOnUnir()},400)}
+    else estado('Elegí tu nombre y personaje, y tocá <b>Unirme</b>.')}
+};setTimeout(ve,300)}
 })();
 </script>
 </body></html>
