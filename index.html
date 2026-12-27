@@ -10206,7 +10206,7 @@ function arranca(){
 
 /* después de cada render: si el juego pide pasar el celu, la mesa viaja al otro */
 var _r=W.render,ocup=0;
-W.render=function(){var r=_r.apply(this,arguments);
+W.render=function(){if(ON&&ON.empezo&&!ON.activo&&HSW&&G)HSW=0;var r=_r.apply(this,arguments);
   if(ON&&!ocup&&ST==='game'&&G&&ON.activo){
     try{ocup=1;
       var finPartida=G.over&&(S.p>=TG||S.a>=TG);
@@ -10237,7 +10237,7 @@ function bloqueo(){
 var V=null;  /* {pc,aud,track,sender,ok,pidio} */
 function esperaIce(pc){return new Promise(function(res){if(pc.iceGatheringState==='complete')return res();var t=setTimeout(res,3000);pc.addEventListener('icegatheringstatechange',function(){if(pc.iceGatheringState==='complete'){clearTimeout(t);res()}})})}
 function nuevoPc(){
-  var pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]});
+  var pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}]});
   var tr=pc.addTransceiver('audio',{direction:'sendrecv'});
   var aud=D.createElement('audio');aud.autoplay=true;aud.setAttribute('playsinline','');D.body.appendChild(aud);
   pc.ontrack=function(e){aud.srcObject=e.streams&&e.streams[0]?e.streams[0]:new MediaStream([e.track]);aud.play().catch(function(){})};
@@ -10273,7 +10273,7 @@ function micBtn(){
 D.addEventListener('pointerdown',function(){if(V&&V.aud&&V.aud.paused&&V.aud.srcObject)V.aud.play().catch(function(){})},true);
 
 /* el celu que no tiene el turno nunca reparte ni sigue solo */
-['auto','repartir'].forEach(function(nm){var f=W[nm];if(typeof f==='function')W[nm]=function(){if(ON&&!ON.activo)return;return f.apply(this,arguments)}});
+['auto','repartir','hsPass','aiTurn'].forEach(function(nm){var f=W[nm];if(typeof f==='function')W[nm]=function(){if(ON&&!ON.activo)return;return f.apply(this,arguments)}});
 /* la pantalla de espera del online (en vez de "pasale el celu") */
 var _hw=W.hsWait;
 W.hsWait=function(){
