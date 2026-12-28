@@ -7105,10 +7105,14 @@ function acusa(by){
   p.acc=1;var caller=p.by;if(p.lie&&by==='p')tqAnota('caza',1);
   if(p.lie){
     S[by]+=1;
-    if(p.k==='t'){G.pend=null;var _t=G.turn;setTimeout(function(){if(!G||G.over||G.pend)return;if(_t==='a'&&!HS)later(function(){aiTurn()},900);else try{startIdleTimer()}catch(e){}},50)}else{p.chain[p.chain.length-1]='E';if(G.ec&&G.ec.length)G.ec[G.ec.length-1]='E'}
+    /* v92-trucho: el canto que no existe se borra entero; si había un truco esperando respuesta, se retoma */
+    G.pend=null;if(p.k==='e'){G.ec=[];if(G.sv){G.pend=G.sv;G.sv=null}}
+    (function(g){setTimeout(function(){if(G!==g||!G||G.over)return;
+      if(G.pend){if(G.pend.k==='t'&&G.pend.by==='p')later(function(){aiRespT()},900);return}
+      if(G.turn==='a')later(function(){if(G===g&&!G.over&&!G.pend)aiTurn()},HS?300:900);else try{startIdleTimer()}catch(e){}},50)})(G);
     var real=p.lie.real,fake=p.lie.fake;delete p.lie;
     _ban('¡MENTIRA!<br><small>'+fake+' no existe</small>','pen',by);
-    lg('🤥 '+(HS?who(caller)+' cantó':caller==='p'?'Cantaste':'La IA cantó')+' '+fake.toLowerCase()+' (era '+real.toLowerCase()+'): +1 para '+who(by)+(p.k==='t'?'. El canto no vale: la mano sigue valiendo '+G.pts+'.':'. Queda envido.'));
+    lg('🤥 '+(HS?who(caller)+' cantó':caller==='p'?'Cantaste':'La IA cantó')+' '+fake.toLowerCase()+' (era '+real.toLowerCase()+'): +1 para '+who(by)+(p.k==='t'?'. El canto no vale: la mano sigue valiendo '+G.pts+'.':'. El canto no vale: el envido queda libre.'));
     if(!HS&&by==='p')try{dispatchEvent(new CustomEvent('tq-logro',{detail:'cazador'}))}catch(e){}
     if(!HS){if(caller==='a')dice(W.TQB?W.TQB.p('acusado',['Bueno, bueno… me agarraste.','Uh, ¡me viste! Era para ver si estabas despierto.','Está bien, no canté nada.']):pick(['Bueno, bueno… me agarraste.','Uh, ¡me viste! Era para ver si estabas despierto.','Está bien, no canté nada.']));else dice(pick(['¡Trucho! A mí no me la vas a hacer.','¿Me viste cara de nuevo?','Jaja, te agarré. Eso no existe.']))}
   }else{
@@ -7125,7 +7129,7 @@ function aiAcusa(next){
   var p=G&&G.pend;if(!on()||HS||!p||p.by!=='p'||p.acc)return false;
   var pr=p.lie?prob([.12,.35,.65,.96]):prob([.01,.02,.01,0]);
   if(!R(pr))return false;
-  acusa('a');if(!G.over)later(next,1600);return true;
+  acusa('a');if(!G.over&&G.pend===p)later(next,1600);return true;
 }
 var _aT=W.aiRespT;W.aiRespT=function(){var a=arguments,s=this;if(aiAcusa(function(){_aT.apply(s,a)}))return;return _aT.apply(this,arguments)};
 var _aE=W.aiRespE;W.aiRespE=function(){var a=arguments,s=this;if(aiAcusa(function(){_aE.apply(s,a)}))return;return _aE.apply(this,arguments)};
