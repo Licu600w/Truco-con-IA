@@ -11183,4 +11183,168 @@ var _pn=W.anPn;if(typeof _pn==='function')W.anPn=function(){
   return h};
 })();
 </script>
+<style id="v83-tu-voz-css">
+.tqv-b{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px!important;text-align:left;font:15px/1.25 system-ui!important}
+.tqv-b .tqv-c{width:46px;height:46px}.tqv-b>span:not(.tqv-c){flex:1;min-width:0}.tqv-b b{display:block;font-size:17px}.tqv-b small{opacity:.85}.tqv-b em{font-style:normal;font-weight:800;color:#ffd77a}
+.tqv-c{flex:none;width:58px;height:58px;border-radius:50%;overflow:hidden;border:2px solid #d4a94f;background:#5b3a21 center/cover;display:flex;align-items:center;justify-content:center;position:relative}
+.tqv-c>*{max-width:100%}.tqv-c svg.s{width:62%;height:62%}
+#tqv{position:fixed;inset:0;z-index:9600;background:rgba(8,4,2,.72);display:flex;align-items:flex-end;justify-content:center}
+#tqv>div{width:100%;max-width:520px;max-height:88dvh;overflow:auto;overscroll-behavior:contain;background:linear-gradient(180deg,#4a2d15,#24130a);border:3px solid #d4a94f;border-bottom:0;border-radius:22px 22px 0 0;padding:16px 14px calc(env(safe-area-inset-bottom,0px) + 16px);color:#f1d9a5;animation:tqvS .28s cubic-bezier(.2,1.1,.4,1)}
+@keyframes tqvS{from{transform:translateY(60%)}}
+#tqv h2{margin:0;font-size:24px;color:#ffd77a}#tqv p{margin:4px 0 12px;font:15px/1.35 system-ui}
+#tqv .g{display:grid;gap:8px}
+#tqv .v{display:flex;align-items:center;gap:12px;width:100%;padding:8px 12px 8px 8px;border-radius:16px;border:2px solid #7a5530;background:#2f1c0e;color:#f1d9a5;text-align:left;font:15px/1.25 system-ui;min-height:62px}
+#tqv .v.on{border-color:#ffd77a;background:#5d3a17;box-shadow:0 0 0 3px rgba(255,215,122,.25)}
+#tqv .v>span:not(.tqv-c){flex:1;min-width:0}#tqv .v b{display:block;font-size:18px;color:#fff3d6}#tqv .v i{font-style:normal;font-weight:800;color:#ffd77a;font-size:14px}
+#tqv .v.son .tqv-c{animation:tqvP .5s ease-in-out infinite alternate}@keyframes tqvP{to{transform:scale(1.1)}}
+#tqv .v,#tqv .v:hover,#tqv .v:active,#tqv .v:focus{opacity:1!important;filter:none!important;animation:none!important}
+#tqv .ok{width:100%;margin-top:12px;min-height:50px;font-size:18px}
+#tq-mivoz{position:fixed;left:50%;bottom:var(--mv,38%);transform:translateX(-50%);z-index:900;pointer-events:none;max-width:86vw;padding:9px 16px;border-radius:18px;background:#fffdf2;color:#1a1208;border:3px solid #150a04;font:800 17px/1.2 system-ui;text-align:center;box-shadow:0 6px 16px rgba(0,0,0,.45);animation:tqvB .2s cubic-bezier(.2,1.5,.4,1)}
+#tq-mivoz::after{content:"";position:absolute;left:50%;bottom:-13px;margin-left:-10px;border:10px solid transparent;border-top-color:#150a04;border-bottom:0}
+@keyframes tqvB{from{transform:translateX(-50%) scale(.6);opacity:0}}
+</style>
+<script id="v83-tu-voz-js">
+/* ===== v83: tu voz =====
+   Cuando cantás con los botones, tu jugador también habla. La voz se elige en Configuración > Tu voz.
+   Los audios están en tuvoz-NOMBRE.js y se baja solo el de la voz elegida.
+   Colo y Profe ya están grabados: para mostrarlos, sacarles el "oculto" (cuando se desbloqueen en la historia).
+   Solo contra la máquina: en de a 2 y online no suena. Si cantás hablando, tampoco (ya lo dijiste vos). */
+(function(){
+'use strict';
+var W=window,D=document;
+var V={
+ renzo:{n:'Renzo',d:'Voz de varón',s:'#3f7fc4'},
+ cande:{n:'Cande',d:'Voz de mujer',s:'#c4507f'},
+ kevin:{n:'Kevin',d:'Canchero y atrevido',r:1},
+ victor:{n:'Víctor',d:'Relajado, con toda la onda',r:2},
+ raul:{n:'Don Raúl',d:'Gruñón y ronco',r:3},
+ colo:{n:'La Colo',d:'Brava y directa',s:'#b5482a',oculto:1},
+ profe:{n:'Leandro',d:'El profe',s:'#3f8a5a',oculto:1}
+};
+var VER='1';
+if(CFG.vj==null||(CFG.vj!=='no'&&!V[CFG.vj]))CFG.vj='renzo';
+var JV=W.TQJV={},EST={},CX=null,GN=null,FIN=0,SON=null,MIC=0,MUDO=0,BUF={};
+function guarda(){try{localStorage.setItem('tcfg',JSON.stringify(CFG))}catch(e){}}
+function vol(){try{return Math.max(0,Math.min(1,(CFG.vg==null?1:+CFG.vg)*(CFG.vv==null?1:+CFG.vv)))}catch(e){return 1}}
+function baja(k){
+  if(!V[k])return Promise.reject();
+  if(JV[k])return Promise.resolve();
+  if(EST[k])return EST[k];
+  return EST[k]=new Promise(function(ok,no){
+    var s=D.createElement('script');s.async=true;s.src='tuvoz-'+k+'.js?v='+VER;
+    s.onload=function(){JV[k]?ok():no()};s.onerror=function(){s.remove();delete EST[k];no()};D.head.appendChild(s)});
+}
+/* el celular solo deja sonar después de un toque */
+function despierta(){
+  if(!CX){var C=W.AudioContext||W.webkitAudioContext;if(!C)return;CX=new C();GN=CX.createGain();GN.connect(CX.destination)}
+  if(CX.state!=='running'){try{CX.resume()}catch(e){}}
+}
+['pointerdown','touchend','click','keydown'].forEach(function(ev){W.addEventListener(ev,despierta,{capture:true,passive:true})});
+/* elige sin repetir hasta haber pasado por todas */
+var BOL={};try{BOL=JSON.parse(localStorage.getItem('tq_tuvoz')||'{}')||{}}catch(e){}
+function elige(k,c){
+  var L=(JV[k]&&JV[k][c]||[]).map(function(x,i){return i}).filter(function(i){return !(CFG.mp&&JV[k][c][i].m)});
+  if(!L.length)return null;
+  var id=k+'.'+c,u=BOL[id]||[],q=L.filter(function(i){return u.indexOf(i)<0});
+  if(!q.length){var ul=u[u.length-1];u=[];q=L.filter(function(i){return i!==ul||L.length<2})}
+  var i=q[Math.floor(Math.random()*q.length)];u.push(i);BOL[id]=u;
+  try{localStorage.setItem('tq_tuvoz',JSON.stringify(BOL))}catch(e){}
+  return JV[k][c][i];
+}
+function abre(x){
+  return x.b||(x.b=new Promise(function(ok,no){
+    var s=TQ85(x.a),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);
+    CX.decodeAudioData(a.buffer,ok,no)}).catch(function(e){x.b=null;throw e}));
+}
+function globo(t,ms){
+  var o=D.getElementById('tq-mivoz');if(o)o.remove();
+  var g=D.createElement('div');g.id='tq-mivoz';g.textContent=t;
+  var a=D.querySelector('.mano')||D.querySelector('.dock');if(a){var r=a.getBoundingClientRect();g.style.setProperty('--mv',Math.max(90,innerHeight-r.top+10)+'px')}
+  D.body.appendChild(g);setTimeout(function(){g.remove()},ms);
+}
+function para(){if(SON){try{SON.stop()}catch(e){}SON=null}FIN=0;if(W.TQV&&TQV.now&&TQV.now.yo)TQV.now=null;var o=D.getElementById('tq-mivoz');if(o)o.remove()}
+function suena(x,conGlobo){
+  var ini=Math.max(Date.now(),FIN+(FIN>Date.now()?120:0)),dur=x.d*1000;FIN=ini+dur;
+  var fin=FIN;
+  /* el rival espera a que termines para contestar */
+  if(conGlobo)try{
+    if(DLG.cur&&(DLG.cur.p>=1||!DLG.cur.p)){DLG.stop();if(DLG.q.length)DLG.wait(fin-Date.now()+250)}
+    DLG.free=Math.max(DLG.free||0,fin+250)}catch(e){}
+  setTimeout(function(){
+    abre(x).then(function(b){
+      if(FIN<fin||!CX)return;                                 /* se cortó mientras cargaba */
+      var s=CX.createBufferSource();s.buffer=b;s.connect(GN);GN.gain.value=vol();s.start();SON=s;
+      /* mientras habla tu jugador, el micrófono no escucha */
+      var yo=null;try{if(W.TQV&&!TQV.now)yo=TQV.now={t0:0,d:0,yo:1}}catch(e){}
+      s.onended=function(){if(SON===s)SON=null;try{if(yo&&TQV.now===yo)TQV.now=null}catch(e){}};
+    }).catch(function(){});
+    if(conGlobo)globo(x.t,dur+250);
+  },ini-Date.now());
+}
+function puede(){try{return !HS&&ST==='game'&&!MUDO&&CFG.vj!=='no'&&vol()>0&&!!CX&&CX.state==='running'&&Date.now()-MIC>400}catch(e){return false}}
+function di(c){
+  if(!puede())return;var k=CFG.vj;
+  if(!JV[k]){baja(k).catch(function(){});return}              /* si todavía no bajó, esta pasa callada */
+  var x=elige(k,c);if(x)suena(x,true);
+}
+/* ---------- cantos ---------- */
+var _cT=W.callT;W.callT=function(w){
+  var a=G&&G.pend,r=_cT.apply(this,arguments);
+  try{var p=G&&G.pend;if(w==='p'&&p&&p!==a&&p.k==='t'&&p.by==='p')di({2:'truco',3:'retruco',4:'vale4'}[p.v])}catch(e){}
+  return r};
+var _cE=W.callE;W.callE=function(w,t){
+  var a=G&&G.pend,r=_cE.apply(this,arguments);
+  try{var p=G&&G.pend;if(w==='p'&&p&&p!==a&&p.k==='e'&&p.by==='p')di({E:'envido',R:'real',F:'falta'}[t||'E'])}catch(e){}
+  return r};
+function resp(si){try{var p=G&&G.pend;if(p&&p.by==='a'&&!G.over)di(si?'quiero':'noquiero')}catch(e){}}
+var _rT=W.resT;W.resT=function(w,r){if(w==='p'&&r!=='r')resp(r==='q');return _rT.apply(this,arguments)};
+var _rE=W.resE;W.resE=function(w,q){if(w==='p')resp(!!q);return _rE.apply(this,arguments)};
+var _mz=W.mazo;W.mazo=function(){try{if(G&&!G.over)di('mazo')}catch(e){}return _mz.apply(this,arguments)};
+/* cantos truchos ("tuco"): sin voz, porque la frase diría el canto de verdad */
+var _tr=W.tqTrucho;if(_tr)W.tqTrucho=function(){MUDO=1;try{return _tr.apply(this,arguments)}finally{MUDO=0}};
+/* cantaste hablando: no lo repetimos. Y mientras suena tu jugador, no se escucha a sí mismo */
+var _oy=W.tqOye;if(_oy)W.tqOye=function(){if(Date.now()<FIN+350)return;MIC=Date.now();return _oy.apply(this,arguments)};
+/* la máquina piensa recién cuando terminaste de hablar */
+['aiRespT','aiRespE'].forEach(function(f){var o=W[f];if(!o)return;W[f]=function(){
+  var q=FIN-Date.now(),p=G&&G.pend,a=arguments;if(q<=0||HS)return o.apply(this,a);
+  later(function(){if(G&&G.pend===p)o.apply(W,a)},Math.min(4500,q))}});
+var _gh=W.goHome;if(_gh)W.goHome=function(){para();return _gh.apply(this,arguments)};
+D.addEventListener('visibilitychange',function(){if(D.hidden)para()});
+/* ---------- elegir la voz ---------- */
+var PER='<svg class="s" viewBox="0 0 24 24" fill="#fff8e4" aria-hidden="true"><circle cx="12" cy="8" r="4.6"/><path d="M3 22c0-5 4-7.6 9-7.6s9 2.600 9 7.600z"/></svg>',
+ PEM='<svg class="s" viewBox="0 0 24 24" fill="#fff8e4" aria-hidden="true"><path d="M12 2.600c-4 0-6 2.800-6 6.200 0 2.600-.6 4.200-1.700 5.400h15.400C18.600 13 18 11.400 18 8.800c0-3.400-2-6.200-6-6.200z" opacity=".6"/><circle cx="12" cy="8.800" r="4.200"/><path d="M3 22c0-4.600 4-7 9-7s9 2.400 9 7z"/></svg>',
+ NO='<svg class="s" viewBox="0 0 24 24" fill="none" stroke="#fff8e4" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+function cara(k){var v=V[k];if(!v)return '<span class="tqv-c" style="background:#4a4038">'+NO+'</span>';
+  if(v.r!=null)try{return '<span class="tqv-c">'+portrait(v.r,'smirk',true)+'</span>'}catch(e){}
+  return '<span class="tqv-c" style="background:'+(v.s||'#5b3a21')+'">'+(k==='cande'||k==='colo'?PEM:PER)+'</span>'}
+function lista(){
+  return Object.keys(V).filter(function(k){return !V[k].oculto}).map(function(k){return '<button type="button" class="v'+(CFG.vj===k?' on':'')+'" data-v="'+k+'" aria-pressed="'+(CFG.vj===k)+'">'+cara(k)+'<span><b>'+V[k].n+'</b>'+V[k].d+'</span><i>'+(CFG.vj===k?'Elegida':'Escuchar')+'</i></button>'}).join('')
+   +'<button type="button" class="v'+(CFG.vj==='no'?' on':'')+'" data-v="no" aria-pressed="'+(CFG.vj==='no')+'">'+cara('no')+'<span><b>Sin voz</b>Cantás callado, como antes</span><i>'+(CFG.vj==='no'?'Elegida':'')+'</i></button>';
+}
+W.tqTuVoz=function(){
+  cierra();var o=D.createElement('div');o.id='tqv';o.setAttribute('role','dialog');o.setAttribute('aria-label','Elegí tu voz');
+  o.innerHTML='<div><h2>Elegí tu voz</h2><p>Es la que suena cuando cantás vos. Tocá una para escucharla.</p><div class="g">'+lista()+'</div><button type="button" class="p ok">Listo</button></div>';
+  o.onclick=function(e){
+    if(e.target===o||e.target.closest('.ok')){cierra();try{render()}catch(x){}return}
+    var b=e.target.closest('.v');if(!b)return;var k=b.dataset.v;CFG.vj=k;guarda();para();
+    o.querySelector('.g').innerHTML=lista();if(k==='no')return;
+    var y=o.querySelector('[data-v="'+k+'"]'),i=y.querySelector('i');if(!JV[k])i.textContent='Bajando…';
+    baja(k).then(function(){if(CFG.vj!==k)return;i.textContent='Elegida';if(vol()<=0){i.textContent='Voces apagadas';return}
+      var x=elige(k,'truco');if(x&&CX){suena(x,false);y.classList.add('son');setTimeout(function(){y.classList.remove('son')},x.d*1000)}
+    }).catch(function(){i.textContent='Sin conexión'});
+  };
+  D.body.appendChild(o);
+};
+function cierra(){var o=D.getElementById('tqv');if(o){o.remove();para()}}
+var _op=W.optsUI;W.optsUI=function(){
+  var s=_op.apply(this,arguments),v=V[CFG.vj],
+   h='<div class="cf-sec"><h3>Tu voz</h3><button type="button" class="tqv-b" onclick="tqTuVoz()">'+cara(CFG.vj)+'<span><b>'+(v?v.n:'Sin voz')+'</b><small>'+(v?v.d:'Cantás callado')+'</small></span><em>Cambiar</em></button></div><div style="height:14px"></div>',
+   i=s.indexOf('<div class="cf-sec"><h3>Hablar y escuchar</h3>');
+  return i<0?s.replace('<button class="p cf-ok"',h+'<button class="p cf-ok"'):s.slice(0,i)+h+s.slice(i)};
+/* en partida (o quieto en el menú) baja la voz elegida */
+setInterval(function(){try{if(D.hidden||HS||CFG.vj==='no'||vol()<=0||JV[CFG.vj]||EST[CFG.vj])return;if(ST==='game'||performance.now()>6000)baja(CFG.vj).catch(function(){})}catch(e){}},900);
+W.TQTUVOZ={di:di,voces:V,para:para,fin:function(){return FIN}};
+try{if(ST==='opts')render()}catch(e){}
+})();
+</script>
 </body></html>
