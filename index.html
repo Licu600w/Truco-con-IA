@@ -11430,7 +11430,7 @@ function viste(){try{
   var sum=0;bs.forEach(function(b,i){var k=ks[i];b.setAttribute('aria-label',b.textContent.trim());b.innerHTML=letra(k);b.style.setProperty('--a',A[k]+.55);sum+=A[k];bar.appendChild(b)});
   a.classList.add('tqb');if(BARRA)a.classList.add('barra');
   var an=bar.clientWidth-(BARRA?62:8)-bs.length*(BARRA?(bs.length>3?10:17):16);
-  bar.style.setProperty('--wh',Math.min(BARRA?34:38,an/sum).toFixed(1)+'px');
+  bar.style.setProperty('--wh',Math.min(BARRA?(D.documentElement.classList.contains('tq-ancho')?Math.max(30,innerHeight*.042):34):38,an/sum).toFixed(1)+'px');
 }catch(e){}}
 var _r=W.render;W.render=function(){var r=_r.apply(this,arguments);viste();return r};
 function sueltos(){try{
@@ -11544,4 +11544,161 @@ html.tq-cue[data-mesa="auto"][data-alv="2"]{--mimg:var(--mesa-auto-2)}
 html.tq-cue[data-mesa="auto"][data-alv="3"]{--mimg:var(--mesa-auto-3)}
 @media(min-width:480px){html.tq-cue[data-mesa="auto"] body .tbl.tbl::before{-webkit-mask-image:linear-gradient(transparent 0,#000 13%,#000 74%,transparent 100%),linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)!important;-webkit-mask-composite:source-in!important;mask-image:linear-gradient(transparent 0,#000 13%,#000 74%,transparent 100%),linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)!important;mask-composite:intersect!important}}
 </style>
+<style id="v89-ancho-css">
+/* v89: computadora, tablet y celular acostado. --zz es cuánto crece todo según el alto de la pantalla (lo calcula v89-ancho-js) */
+:root{--zz:1;--zh:1}
+/* celular parado: el cuero se apaga de a poco, sin línea donde termina el dibujo */
+#tq-cuero{-webkit-mask-image:linear-gradient(transparent 4%,#000 30%,#000 86%,transparent 99%);mask-image:linear-gradient(transparent 4%,#000 30%,#000 86%,transparent 99%)}
+/* el personaje se achica apoyado en la mesa para que el anotador no le tape la frente (lo mide v91-altura-js) */
+#stg .rg{transform:scale(var(--pj,1));transform-origin:var(--pjx,50%) 100%}
+/* en las mesas claras, lo de abajo se lee igual */
+html:not(.tq-cue) body.g .tk .t{flex:0 1 auto!important;margin-right:auto;background:#0d0a08c8;border-radius:99px;padding:4px 11px!important;text-shadow:none!important}
+html:not(.tq-cue) body.g .tk .t:empty{display:none}
+html:not(.tq-cue) body.g .acts>.lb{color:#f1dcab!important;text-shadow:0 1px 3px #000,0 0 8px #000!important}
+#app .l2-top{width:100%;max-width:560px;margin-left:auto;margin-right:auto;column-gap:10px}
+/* final de la partida: mismas letras y botones que el menú */
+html body .ov:has([onclick="play()"]){font-family:TqBronce,Georgia,serif!important;color:#f3dca4}
+html body .ov:has([onclick="play()"]) div[style*="42px"]{color:#ffd778;font-weight:400!important;text-shadow:0 3px 0 #3a1c05,0 0 18px #ffae2e66}
+html body .ov:has([onclick="play()"]) button{font:400 19px/1 TqBronce,Georgia,serif!important;color:#f3dca4!important;background:linear-gradient(#2f2824,#171312)!important;border:1.500px solid #d9a94a88!important;border-radius:14px!important;min-height:50px;padding:0 18px!important;text-shadow:0 2px 0 #1a0a03}
+html body .ov:has([onclick="play()"]) button.p{color:#2d1703!important;background:linear-gradient(#ffe7a3,#e0a842 55%,#b0741d)!important;border-color:#fff0c0!important;text-shadow:0 1px 0 #ffeeb8}
+html:has(.ov [onclick="play()"]) #ccard{display:none!important}
+@media (min-aspect-ratio:5/4){
+  :root{--izq:42vw}
+  /* el cuero ocupa toda la mitad de la mesa */
+  html #tq-cuero{left:var(--izq);right:0;top:0;bottom:0;width:auto;height:auto;aspect-ratio:auto;transform:none;background-size:cover;background-position:50% 100%;-webkit-mask-image:linear-gradient(#0000 0,#000 26%);mask-image:linear-gradient(#0000 0,#000 26%);-webkit-mask-composite:source-over;mask-composite:add}
+  /* la partida */
+  html body.g{--hw:min(17.5dvh,13.5vw)!important;--tw:min(12.6dvh,9vw)!important}
+  html body.g main.g{padding:calc(8px*var(--zz)) calc(16px*var(--zz)) calc(6px*var(--zz))!important}
+  html body.g .mid{justify-content:space-between!important;overflow:hidden!important}
+  html body.g .mid>*{max-width:none!important}
+  html body.g .mid>.row{display:none!important}
+  /* fin de la mano: arriba se ven las cartas que le quedaron al rival */
+  html body.g .mid:has(>.row .c:not(.bk)){--hw:min(14dvh,11vw)}
+  html body.g .mid:has(>.row .c:not(.bk))>.row{display:flex!important;justify-content:center;gap:1vw;margin:0!important;padding-top:1dvh}
+  html body.g .mid:has(>.row .c:not(.bk))>.row .c{width:min(10dvh,8vw)!important;height:min(13.6dvh,10.900vw)!important}
+  html body.g .mid:has(>.row .c:not(.bk)) .tbl.tbl{height:34dvh!important}
+  html body.g .mid:has(>.row .c:not(.bk)) .hint{display:none!important}
+  /* cuando no te toca, las cartas se apagan sin volverse transparentes */
+  html body.g .mano .c.hd:disabled{opacity:1!important;filter:brightness(.72) drop-shadow(0 6px 8px #000a)!important}
+  html body.g #tq-mentira,html body.g .tq-mentira{zoom:var(--zz)}
+  html body.g .tbl.tbl{width:min(100%,92dvh)!important;aspect-ratio:auto!important;height:41dvh!important;min-height:0!important;margin:0 auto!important}
+  html body.g .hint{font-size:calc(14px*var(--zz))!important;line-height:1.3!important;padding:calc(4px*var(--zz)) 0!important;margin:0!important;max-width:calc(620px*var(--zz))!important;align-self:center}
+  html body.g .mano{padding-top:2.600dvh!important;padding-bottom:1.200dvh!important;min-height:0!important;margin:0!important;transform:none!important}
+  html body.g .dock{max-width:min(100%,calc(860px*var(--zz)))!important}
+  html body.g .tqb .tqbar{--bh:clamp(56px,10.600dvh,150px)!important}
+  html body.g .tk{margin-top:calc(6px*var(--zz))}
+  html body.g .tk .t{font-size:calc(13px*var(--zz))!important}
+  html body.g .tk button{font-size:calc(13px*var(--zz))!important;min-height:calc(28px*var(--zz))!important;padding:0 calc(11px*var(--zz))!important}
+  html body.g .tk .tq-mic svg{width:calc(13px*var(--zz))!important;height:calc(13px*var(--zz))!important}
+  html body .acts .ctxcanto{font-size:calc(16px*var(--zz))!important}
+  html body .tbl .mzl,html body .tbl .tantos summary,html body .tbl .tantos b{font-size:calc(12px*var(--zz))!important}
+  html body.g .hd2 .sbw{zoom:var(--zz)}
+  html body.g .hd2{height:calc(100dvh - 12px)!important}
+  html body.g .hd2 .bub{font-size:calc(17px*var(--zz))!important;padding:calc(9px*var(--zz)) calc(16px*var(--zz))!important;max-width:min(80%,calc(440px*var(--zz)))!important}
+  html body.g .hd2 .bub #bt{font-size:inherit!important}
+  html body.g .hd2 .bub .nm{font-size:calc(15px*var(--zz))!important}
+  html body.g #ccard{top:calc(58px*var(--zz))!important}
+  html body.g .acts.tqs .sub button{min-height:clamp(52px,9dvh,110px)!important}
+  html body.g .acts.tqs .sub .tqw{width:min(100%,calc(var(--a0)*var(--sh,48px)*var(--zz)))}
+  /* las opciones de envido van en una sola fila: se siguen viendo tus cartas para decidir */
+  html body.g .acts.tqs{height:clamp(62px,12dvh,170px);margin:0 4px 0!important;box-sizing:border-box}
+  html body.g .acts.tqs .sub{flex-wrap:nowrap!important}
+  html body.g .acts.tqs .sub button,html body.g .acts.tqs .sub.muchos button.tq-tr,html body.g .acts.tqs .sub button.dosc{flex:1 1 0!important;min-height:0!important;padding:2px 6px!important}
+  html body.g .acts.tqs .sub button+button::before{content:""!important;display:block!important;position:absolute!important;left:-1px!important;right:auto!important;top:16%!important;bottom:16%!important;width:2px!important;height:auto!important;background:linear-gradient(transparent,#d9a94a,transparent)!important}
+  html body.g .acts.tqs .sub .tqw{width:min(100%,calc(var(--a0)*8.4dvh))!important}
+  html body.g .acts.tqs .sub button:has(.tqw[style*="falta-en-vivo"]){flex-grow:1.55!important}
+  html body.g .acts.tqs .bk7{min-height:0!important;flex-basis:calc(40px*var(--zz))!important}
+  /* cortar el mazo */
+  html body .cutov .cst{width:min(60vw,calc((100dvh - 230px*var(--zz))*.93))!important}
+  html body .cutov .ct{font-size:calc(27px*var(--zz))!important}
+  html body .cutov .cs{font-size:calc(14px*var(--zz))!important}
+  html body .cutov .cl{font-size:calc(16px*var(--zz))!important}
+  html body .cutov .cx{font-size:calc(14px*var(--zz))!important}
+  /* menú de las tres rayitas y carteles */
+  .ov:has([onclick="play()"])>*{zoom:var(--zz)}
+  .tqpau .pan{zoom:var(--zz)}
+  /* inicio */
+  body:has(.tq-home) main{max-width:calc(1120px*var(--zh))!important}
+  .tq-home .l2-a,.tq-home .l2-b,#tqdock .dk-g,#tqdock .dk-p{zoom:var(--zh)}
+  .tq-pan>div{zoom:var(--zz);max-height:calc(86dvh/var(--zz))!important}
+  body:has(.apr) main{max-width:calc(560px*var(--zz))!important}
+  #app .apr{zoom:var(--zz);min-height:calc((100dvh - 12px)/var(--zz))!important}
+  #app .apr.ap-li{min-height:0!important;height:calc((100dvh - 124px*var(--zh))/var(--zz))!important}
+  /* configuración y las demás pantallas */
+  body:not(.g) #app>.cf{zoom:min(var(--zz),1.35)}
+}
+@media (min-aspect-ratio:5/4) and (max-height:480px){
+  html body.g{--hw:17.500dvh!important;--tw:12.500dvh!important}
+  html body.g .hint{display:none!important}
+  html body.g .hd2 .sbw .sbp .lb{display:none!important}
+  #app .apr.ap-li{height:calc(100dvh - 92px)!important}
+  #app .apr.ap-li .ap-in{display:none}
+  html body.g .hd2 .sbw .sbp{padding-left:14px!important}
+  html body .cutov .cst{width:min(50vw,calc((100dvh - 24px)*.93))!important}
+  html body.g .tbl.tbl{height:41dvh!important;width:min(100%,108dvh)!important}
+  html body.g .mano{padding-top:6px!important;padding-bottom:2px!important}
+  html body.g .tqb .tqbar{--bh:58px!important}
+  /* cuando te cantan, el aviso va arriba de la mesa y las cartas no se tapan */
+  html body.g .acts .ctxcanto{position:fixed;left:calc(var(--izq) + 29vw);top:6px;transform:translateX(-50%);z-index:9;margin:0!important;font-size:14px!important}
+}
+</style>
+<script id="v89-ancho-js">
+(function(){
+'use strict';
+/* la partida termina en 30 (o 15), nunca en 31 */
+var _r=window.render;window.render=function(){try{if(S.p>TG)S.p=TG;if(S.a>TG)S.a=TG}catch(e){}return _r.apply(this,arguments)};
+var R=document.documentElement;
+function mide(){var h=innerHeight,w=innerWidth,an=w/h>=1.25;
+  R.style.setProperty('--zz',an?Math.max(1,Math.min(2.6,h/760,w/1180)).toFixed(3):'1');
+  R.style.setProperty('--zh',an?Math.max(1,Math.min(2.6,h/700,w/1130)).toFixed(3):'1');
+  R.classList.toggle('tq-ancho',an)}
+mide();addEventListener('resize',mide);addEventListener('orientationchange',mide);
+/* teclado: 1 2 3 tiran la carta, E envido, T truco, Q quiero, N no quiero, Esc menú, F pantalla completa */
+function boton(re){var b=[].slice.call(document.querySelectorAll('.acts button')).filter(function(x){return !x.disabled&&re.test((x.getAttribute('aria-label')||x.textContent).trim())})[0];if(b){b.click();return true}}
+addEventListener('keydown',function(e){try{
+  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName||'')||e.target.isContentEditable)return;
+  var k=e.key.toLowerCase();
+  if(k==='f'){if(document.fullscreenElement)document.exitFullscreen();else if(R.requestFullscreen)R.requestFullscreen();return}
+  if(ST!=='game'||!G||HS||(CUT&&CUT.el))return;
+  if(k==='escape'){MENU=MENU?0:1;render();return}
+  if(MENU||CONF)return;
+  if(k>='1'&&k<='3'){if(al().c&&G.h.p[k-1])jugarCartaIdx(k-1)}
+  else if(k==='e')boton(/^(envido|subir|volver)/i);
+  else if(k==='t')boton(/^(truco|retruco|vale cuatro)$/i);
+  else if(k==='q')boton(/^quiero$/i);
+  else if(k==='n')boton(/^no quiero$/i);
+}catch(x){}});
+})();
+</script>
+<script id="v90-guardas-js">
+/* v90: si el teléfono se cuelga un instante o volvés de otra app, nada se resuelve dos veces */
+(function(){
+'use strict';
+var W=window;W.TQDOB={};
+function cuida(n,mal){var f=W[n];if(typeof f!=='function')return;W[n]=function(w){try{if(G&&mal(w)){W.TQDOB[n]=(W.TQDOB[n]||0)+1;return}}catch(e){}return f.apply(this,arguments)}}
+cuida('trick',function(){return !(G.tb.p&&G.tb.a)});              /* sin las dos cartas no hay baza */
+cuida('resE',function(w){return !!G.pend&&G.pend.by===w});        /* nadie contesta su propio canto */
+cuida('resT',function(w){return !!G.pend&&G.pend.by===w});
+cuida('callE',function(w){return !!G.pend&&G.pend.by===w});
+cuida('callT',function(w){return !!G.pend&&G.pend.by===w});
+document.addEventListener('visibilitychange',function(){try{if(!document.hidden)SIGT=Date.now()}catch(e){}});
+})();
+</script>
+<script id="v91-altura-js">
+(function(){
+'use strict';
+/* cuánto de la cabeza puede quedar atrás del anotador: apenas el pelo, o la copa del sombrero de Don Raúl */
+var K=[.08,.02,.0,.13];
+function alto(){try{
+  var st=document.getElementById('stg'),rg=st&&st.querySelector('.rg'),bo=rg&&rg.querySelector('.rgb'),ca=bo&&bo.querySelector('.rghs'),an=document.querySelector('.hd2 .sbw .sbp');
+  if(!ca||!an)return;
+  var H=rg.offsetHeight,t=bo.offsetTop+ca.offsetTop,h=ca.offsetHeight,y=an.getBoundingClientRect().bottom-st.getBoundingClientRect().top+1,d=+document.documentElement.getAttribute('data-alv')||0,
+      e=(H-y)/(H-t-h*(K[d]||0));
+  e=Math.max(.66,Math.min(1,e));
+  st.style.setProperty('--pj',e.toFixed(3));st.style.setProperty('--pjx',((bo.offsetLeft+bo.offsetWidth/2)/rg.offsetWidth*100).toFixed(1)+'%');
+}catch(x){}}
+var _r=window.render;window.render=function(){var o=_r.apply(this,arguments);alto();requestAnimationFrame(alto);return o};
+addEventListener('resize',function(){setTimeout(alto,80)});
+})();
+</script>
 </body></html>
